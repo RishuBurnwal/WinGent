@@ -1,0 +1,56 @@
+PASS providers = fixed 5 only (no legacy) — ['openai', 'anthropic', 'google', 'groq', 'nvidia']
+PASS no removed providers in keys status — ['anthropic', 'google', 'groq', 'nvidia', 'openai', 'searchapi', 'sofya', 'specstream']
+PASS save OpenAI key via /api/keys/save — {'status': 'saved'}
+PASS removed provider key rejected (400) — 400
+PASS OpenAI key status true — {'anthropic': False, 'google': False, 'groq': False, 'nvidia': False, 'openai': True, 'searchapi': False, 'sofya': False, 'specstream': False}
+PASS fetch models openai returns a list — {'source': 'table', 'n': 4, 'error': 'HTTP 401: {\n  "error": {\n    "message": "Incorrect API key provided: sk-test-******-123. You can find your API key at ht'}
+PASS fetch models openai source api or table fallback — table
+PASS save model selection (single model) — {'provider': 'openai', 'selected': ['gpt-6.3-astra'], 'status': 'saved'}
+PASS main page provider list shows only selected model — ['gpt-6.3-astra']
+PASS clear selection -> all models shown — 4
+PASS Other API saved — custom_cd205dfc
+PASS Other API fetch models from API — {'models': ['mock-model', 'mock-model-2'], 'source': 'api'}
+PASS fetch models before saving (POST /api/models/fetch) — {'error': '', 'models': [{'display_name': 'mock-model', 'id': 'mock-model'}, {'display_name': 'mock-model-2', 'id': 'mock-model-2'}]}
+PASS multi/selected models saved for custom provider — {'provider': 'custom_cd205dfc', 'selected': ['mock-model-2'], 'status': 'saved'}
+PASS main page custom provider shows only ticked model — ['mock-model-2']
+PASS default soul loaded (builtin, not overridden) — [('default', True, 39586)]
+PASS create custom soul — hinglish_tutor
+PASS edit custom soul — # Hinglish Tutor
+
+Always answer in simple Hinglish. Be brief and friendly.
+PASS edit default soul -> override — True
+PASS set active soul — {'active': 'hinglish_tutor', 'status': 'saved'}
+PASS unknown soul active rejected (400) — 400
+PASS delete default override restores default — {'id': 'default', 'restored': True, 'status': 'deleted'}
+PASS re-apply default override for run test — True
+PASS start agent accepted — {'control': 'full', 'run_id': '1798666964.3765476', 'session_id': 'chat_1a2c8e7cc97', 'status': 'started'}
+PASS active soul prepended to the agent task (seen in mock request)
+PASS chat session saved after run — [('chat_1a2c8e7cc97', None)]
+FAIL chat reopen payload has exchanges — {'status': 200, 'keys': ['agent_mode', 'context_cap', 'context_tokens', 'exchanges', 'id', 'last_done_message', 'last_done_message_html', 'name'], 'n': 0}
+PASS chat index.json exists in AutoCua_data/agent_conversation — C:\Users\rishu\AppData\Local\Temp\autocua-settings2\agent_conversation\index.json
+FAIL per-chat folder with conversation.json exists
+FAIL export chat log returns a saved path — {'error': 'Nothing saved for this chat yet'}
+PASS create custom skill — {'mapped': ['notepad'], 'name': 'notepad.md', 'status': 'created'}
+PASS edit custom skill — {'status': 'saved'}
+PASS delete custom skill — {'status': 'deleted'}
+PASS default skills listed — {'defaults': ['browser.md', 'libreoffice_calc.md'], 'removed': [], 'skills': []}
+PASS default skill readable (default: true) — {'status': 200, 'default': True}
+PASS edit default skill -> saved as override — {'status': 'saved'}
+PASS delete override -> default visible again — dict_keys(['content', 'default', 'name'])
+PASS remove default skill -> hidden + listed as removed — {'removed': ['browser.md'], 'get': 404}
+PASS restore default skill — {'removed': [], 'status': 'restored'}
+PASS RAG settings save + reload — {'chunk_overlap': 150, 'chunk_size': 1200, 'enabled': True, 'static_memory': True}
+PASS RAG validation (overlap >= size rejected) — {'error': 'chunk_overlap must be smaller than chunk_size'}
+PASS reset without confirm rejected (400) — {'error': 'confirm: true is required'}
+PASS reset ok — {'removed': ['.env', 'agent_conversation', 'android_paired', 'custom_providers.json', 'selected_models.json', 'skills', 'souls'], 'status': 'reset'}
+PASS reset cleared all provider keys — {'anthropic': False, 'google': False, 'groq': False, 'nvidia': False, 'openai': False, 'searchapi': False, 'sofya': False, 'specstream': False}
+PASS reset removed custom providers
+PASS reset restored default soul only — [('default', False)]
+PASS reset restored skills (no user skills, no removed defaults) — {'defaults': ['browser.md', 'libreoffice_calc.md'], 'removed': [], 'skills': []}
+PASS reset restored RAG defaults — {'chunk_overlap': 100, 'chunk_size': 800, 'enabled': False, 'static_memory': True}
+PASS reset cleared chats
+PASS reset: providers back to built-in tables, no selection — [('openai', 4), ('anthropic', 4), ('google', 12), ('groq', 1), ('nvidia', 0)]
+PASS reset cleared .env key values
+FAIL reset emptied AutoCua_data (only .env written after) — ['agent_conversation', 'recordings', 'skills', 'souls']
+
+SUMMARY: 48/52 checks passed

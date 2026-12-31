@@ -1,0 +1,180 @@
+# `pip install WinGent` — one wheel per OS/arch holding the WinGent package
+# and the Rust extension prebuilt, so no Rust is needed on the user's machine:
+# the one crate in WinGent/ (the browser agent, the Android agent, the coder,
+# the computer-use agent and the iPhone agent), which maturin builds.
+# Built with maturin:
+#
+#   pip install maturin
+#   maturin build --release -o dist            # -> dist/wingent-*.whl
+#
+# note/release.md has the per-machine commands. A checkout keeps working
+# exactly as before (python wingent.py, the setup scripts, cargo building the
+# agents on first import).
+
+[build-system]
+requires = ["maturin>=1.15,<2"]
+build-backend = "maturin"
+
+[project]
+name = "WinGent"
+version = "4.2.0"
+description = "WinGent: an AI agent that operates your computer, shell, browser and iPhone"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE", "THIRD_PARTY_NOTICES.md", "THIRD_PARTY_LICENSES.txt"]
+authors = [{ name = "Ashish Yadav" }]
+keywords = ["agent", "automation", "computer-use", "browser-agent", "llm", "ios"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Operating System :: MacOS",
+    "Operating System :: Microsoft :: Windows",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Rust",
+]
+
+# Everything wingent.py needs on either platform, terminal and UI alike. The
+# markers pick the OS; the floors are the versions the Windows list pinned.
+dependencies = [
+    "requests>=2.34.2",
+    "python-dotenv>=1.2.4",
+    "Pillow>=12.3.0",
+    "openai>=2.17.0",
+    "anthropic>=0.83.0",
+    "groq>=1.0.0",
+    "google-genai>=1.64.0",
+    "flask>=3.1.3",
+    "werkzeug>=3.1.9",
+    "pywebview>=6.1",
+    "python-telegram-bot>=21.6",
+    "pyautogui>=0.9.54; sys_platform == 'darwin' or sys_platform == 'win32'",
+    # macOS computer use
+    "pyobjc-core>=11; sys_platform == 'darwin'",
+    "pyobjc-framework-Cocoa>=11; sys_platform == 'darwin'",
+    "pyobjc-framework-Quartz>=11; sys_platform == 'darwin'",
+    "pyobjc-framework-ApplicationServices>=11; sys_platform == 'darwin'",
+    "pyobjc-framework-WebKit>=11; sys_platform == 'darwin'",
+    "pynput>=1.7; sys_platform == 'darwin'",
+    # Each run's recording is encoded with OpenCV on macOS and with
+    # imageio-ffmpeg on Linux and Windows: OpenCV's Linux wheels cannot write
+    # H.264, and its Windows wheels only at a fixed ~900 MB a minute
+    # (utils/run_recorder.py). imageio-ffmpeg's ffmpeg then compresses it on
+    # every OS (utils/video_compress.py).
+    "opencv-python>=4.9; sys_platform == 'darwin'",
+    "imageio-ffmpeg>=0.5",
+    # Linux computer use — OCR fusion (PP-OCRv6 via onnxruntime, see
+    # WinGent/linux/tree/ocr.py); AT-SPI itself comes from the distro's
+    # python3-gi, which pip cannot supply (requirements_linux.txt explains).
+    "onnxruntime>=1.20; sys_platform == 'linux'",
+    # Windows computer use
+    "pywinauto>=0.6.9; sys_platform == 'win32'",
+    "pywin32>=311; sys_platform == 'win32'",
+    "comtypes>=1.4; sys_platform == 'win32'",
+    "interception-python>=1.13; sys_platform == 'win32'",
+    "keyboard>=0.13.5; sys_platform == 'win32'",
+    "psutil>=5.9; sys_platform == 'win32'",
+    "pyperclip>=1.8; sys_platform == 'win32'",
+    "numpy>=1.26; sys_platform == 'win32' or sys_platform == 'linux'",
+    "PySide6>=6.6; sys_platform == 'win32'",
+    "winrt-runtime>=3.2; sys_platform == 'win32'",
+    "winrt-Windows.Foundation>=3.2; sys_platform == 'win32'",
+    "winrt-Windows.Foundation.Collections>=3.2; sys_platform == 'win32'",
+    "winrt-Windows.Media.Ocr>=3.2; sys_platform == 'win32'",
+    "winrt-Windows.Globalization>=3.2; sys_platform == 'win32'",
+    "winrt-Windows.Graphics.Imaging>=3.2; sys_platform == 'win32'",
+    "winrt-Windows.Storage.Streams>=3.2; sys_platform == 'win32'",
+]
+
+[project.optional-dependencies]
+# Paired iPhone/iPad (the simulator path needs only Xcode).
+ios = ["pymobiledevice3>=10; sys_platform == 'darwin'"]
+
+[project.urls]
+Homepage = "https://github.com/ComputerUseAgent/WinGent"
+Source = "https://github.com/ComputerUseAgent/WinGent"
+
+[tool.maturin]
+# The one crate lives inside the package (WinGent/Cargo.toml: the browser
+# agent, the Android agent, the coder, the computer-use agent and the
+# iPhone agent) and is imported as WinGent.agent_native; python-source = "."
+# makes ./WinGent the package.
+manifest-path = "WinGent/Cargo.toml"
+module-name = "WinGent.agent_native"
+python-source = "."
+exclude = [
+    # wheel-only: the crate sources stay in the sdist so it can build, but a
+    # wheel ships the compiled extension — no Cargo.toml in it means the
+    # loader never tries cargo.
+    { path = "WinGent/*.rs", format = "wheel" },
+    { path = "WinGent/browser/**/*.rs", format = "wheel" },
+    # WinGent/universal_tool: the tools every OS shares, the web tool in web/
+    # (its web.md and __init__.py ship). WinGent/web was the browser agent's
+    # folder before the rename, then the web tool's, and a checkout from
+    # before keeps leftover files there, hence the WinGent/web scratchpad and
+    # HANDOFF lines below.
+    { path = "WinGent/universal_tool/**/*.rs", format = "wheel" },
+    { path = "WinGent/android/**/*.rs", format = "wheel" },
+    { path = "WinGent/coder/**/*.rs", format = "wheel" },
+    { path = "WinGent/computer/**/*.rs", format = "wheel" },
+    { path = "WinGent/ios/**/*.rs", format = "wheel" },
+    { path = "WinGent/mac/**/*.rs", format = "wheel" },
+    { path = "WinGent/windows/**/*.rs", format = "wheel" },
+    { path = "WinGent/linux/**/*.rs", format = "wheel" },
+    { path = "WinGent/vault/**/*.rs", format = "wheel" },
+    { path = "WinGent/llm_provider/**/*.rs", format = "wheel" },
+    { path = "WinGent/memory_compression/**/*.rs", format = "wheel" },
+    { path = "WinGent/image_to_text/**/*.rs", format = "wheel" },
+    { path = "WinGent/agent_conversation/**/*.rs", format = "wheel" },
+    { path = "WinGent/ai_browser/**/*.rs", format = "wheel" },
+    # Agent screen: Win_Agent.rs is a part of the crate on Windows and
+    # Linux_Agent.rs on Linux (lib.rs names them). The Mac's Mac_Agent.rs and
+    # done_bar.rs are not: the app builds them
+    # with rustc on the user's Mac (agent_screen/mac/service.py), so they ship,
+    # and the programs it builds from them (agent_screen/mac/build) never do.
+    { path = "WinGent/agent_screen/windows/**/*.rs", format = "wheel" },
+    { path = "WinGent/agent_screen/linux/**/*.rs", format = "wheel" },
+    "WinGent/agent_screen/mac/build/**",
+    { path = "WinGent/Cargo.toml", format = "wheel" },
+    { path = "WinGent/Cargo.lock", format = "wheel" },
+    # never shipped
+    "WinGent/target/**",
+    "WinGent/browser/scratchpad/**",
+    "WinGent/web/scratchpad/**",
+    "WinGent/android/scratchpad/**",
+    "WinGent/coder/scratchpad/**",
+    # the licence-file generator (WinGent/utils/third_party_licenses.py): a
+    # maintainer's tool that reads the cargo registry, not part of the app
+    { path = "WinGent/utils/third_party_licenses.py", format = "wheel" },
+    # rust.py's staging copy of the extension (agent_native.pyd.new), which
+    # only a crash leaves behind — and which .gitignore does not cover; the
+    # second line is for the per-agent ones from before the crates became one
+    "WinGent/agent_native.*.new",
+    "WinGent/*/agent_native.*.new",
+    "WinGent/mac/scratchpad/**",
+    "WinGent/windows/scratchpad/**",
+    "WinGent/ios/scratchpad/**",
+    "WinGent/linux/scratchpad/**",
+    # the PP-OCRv6 models ocr_models.py downloads on the first Linux scan
+    "WinGent/linux/tree/models/**",
+    # legacy in-package secret locations (keys now live in WinGent_data/)
+    "WinGent/api_key/**",
+    "WinGent/agent_conversation/*.json",
+    "WinGent/agent_conversation/chat_*/**",
+    "WinGent/browser/HANDOFF.md",
+    "WinGent/web/HANDOFF.md",
+    "WinGent/Structure.md",
+    "WinGent/**/test.py",
+    "WinGent/**/old_element.py",
+    "WinGent/**/__pycache__/**",
+    "WinGent/ios_connector/WebDriverAgent/**",
+    "WinGent/ios_connector/paired_devices.json",
+    # the Chromium desktop shell's npm install: Electron itself, ~300 MB and
+    # built per OS (a checkout runs `npm install` in WinGent/desktop; a pip
+    # install fetches it into a per-user cache, WinGent/utils/electron.py)
+    "WinGent/desktop/node_modules/**",
+    # the UI's npm install (React, Vite, TypeScript: `npm ci` in WinGent/ui builds
+    # ui/index.js, which is committed and ships; pip users need none of this)
+    "WinGent/ui/node_modules/**",
+]

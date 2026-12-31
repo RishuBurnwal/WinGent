@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Send</title>
+    <style>
+        body {
+            margin: 0;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: transparent;
+        }
+        /* wrapper to give the absolutely-positioned button a frame */
+        .button-host {
+            position: relative;
+            width: 42px;
+            height: 42px;
+        }
+        /* Standalone preview only (file opened directly, not embedded in an iframe):
+           zoom the orb up so it's big. Inside the banner it renders at native 42px. */
+        body.preview .button-host {
+            transform: scale(6);
+            transform-origin: center;
+        }
+
+        .stop-agent-button {
+            position: absolute;
+            left: 0;
+            top: 50%;
+
+            width: 42px;
+            height: 42px;
+            flex-shrink: 0;
+
+            background: transparent;
+            border-radius: 50%;
+
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+
+            opacity: 1;
+            pointer-events: auto;
+            transform: translateY(-50%) scale(1);
+
+            overflow: visible; /* Allow glow to show */
+            z-index: 20;
+        }
+
+        .stop-orb {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            pointer-events: none;
+        }
+
+        .stop-circle-1 {
+            width: 42px;
+            height: 42px;
+            border-radius: 50%;
+            position: absolute;
+            background: transparent;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1;
+        }
+
+        .stop-circle-2 {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            position: absolute;
+            inset: 0;
+            margin: auto;
+            background-color: #9ca3af;
+            z-index: 9;
+        }
+
+        .stop-bg {
+            position: absolute;
+            inset: 0;
+            border-radius: 50%;
+            box-shadow: inset 0 0 5px 2px rgba(255,255,255,0.8), 0 0 2px 2px rgba(255,255,255,0.9);
+            background-color: #9ca3af;
+        }
+
+        /* ---- icon stage: the arrow, still, at the orb's centre (owner,
+           2026-12-20: no flip to the PC logo, just the arrow) ---- */
+        .icon-stage {
+            position: absolute;
+            inset: 0;
+            margin: auto;
+            width: 32px;
+            height: 32px;
+            z-index: 10;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        /* While the agent runs the parent fades this whole iframe out (crossfade to the
+           stop orb); .is-hidden drops its clicks meanwhile. */
+        .stop-agent-button.is-hidden { pointer-events: none; }
+
+        /* ---- Send icon (up arrow) ---- */
+        .send-arrow {
+            width: 18px;
+            height: 18px;
+        }
+        .send-arrow path {
+            fill: none;
+            stroke: #fff;
+            stroke-width: 2.4;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+    </style>
+</head>
+<body>
+    <div class="button-host">
+        <!-- Send orb (idle composer button) -->
+        <div class="stop-agent-button" id="stopAgentBtn" title="Send">
+            <div class="stop-orb">
+                <div class="stop-circle-1"></div>
+                <div class="stop-circle-2"><div class="stop-bg"></div></div>
+
+                <!-- The arrow (owner, 2026-12-20: no flip to the PC logo). -->
+                <div class="icon-stage">
+                    <svg class="send-arrow" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M12 20 V5 M5.5 11.5 L12 5 L18.5 11.5"/>
+                    </svg>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // window.parent === window means the file was opened directly (preview), not
+        // embedded in the composer iframe.
+        const standalone = window.parent === window;
+        // Big zoom only for preview; renders at native 42px when embedded.
+        if (standalone) document.body.classList.add('preview');
+
+        const sendBtn = document.getElementById('stopAgentBtn');
+
+        // Click the grey orb → tell the parent to start the agent (same path as Enter).
+        sendBtn.addEventListener('click', () => {
+            if (!standalone) parent.postMessage('sendbtn:clicked', '*');
+        });
+
+        // Commands from the parent app: hide while the agent runs, show again on idle.
+        window.addEventListener('message', (e) => {
+            if (e.data === 'sendbtn:hide') sendBtn.classList.add('is-hidden');
+            else if (e.data === 'sendbtn:show') sendBtn.classList.remove('is-hidden');
+        });
+    </script>
+</body>
+</html>

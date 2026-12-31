@@ -1,0 +1,60 @@
+/* =====================================================================
+   The mode's bot (mode_bot.js): Computer use's, Browser's, Mobile use's or
+   Coder's, peeking out from behind the left bar: half of it behind the bar's
+   right edge, half out, its waist level with the chat box's top edge. Its own
+   layer, just under the bar (z 30) and over the frame (13) and the chat box
+   (12): it comes out from behind the bar when a mode is picked and goes back
+   behind it when another is (then that one comes out) or the chat is left;
+   it slides with the bar's edge when the bar collapses (--left-bar-w); and
+   when its chat's run starts it goes back behind the bar too, while the
+   run's bot comes in at its own place the way this one came out
+   (container/agent/chain_bot.js; Coder: cli_container/coder_card.js).
+   Only transform / opacity animate.
+   ===================================================================== */
+#modeBot {
+    --mb-h: clamp(180px, 40vh, 320px);
+    --mb-w: calc(var(--mb-h) * 884 / 1224);   /* the bot images' shape */
+    position: fixed;
+    z-index: 29;
+    /* Half behind the bar: its middle on the bar's right edge. */
+    left: calc(var(--left-bar-w) - var(--mb-w) / 2);
+    /* Its waist, the sweater's hem (--mb-hem rows of the images' 1224 from
+       their bottom: only the hands below), level with the chat box's top
+       edge, where it stood on the box before (mode_bot.js place). */
+    bottom: var(--mb-bottom, 0px);
+    width: var(--mb-w);
+    height: var(--mb-h);
+    pointer-events: none;
+    display: none;
+}
+#modeBot.on { display: block; }
+/* Not over Skills. */
+body.skills-open #modeBot { visibility: hidden; }
+
+/* The bot in its place: its moves are transforms on it. */
+.mb-bot {
+    position: absolute;
+    inset: 0;
+    transform-origin: 0 100%;     /* the corner it moves by */
+}
+.mb-bot-body {
+    position: absolute;
+    inset: 0;
+    transform-origin: 50% 100%;
+}
+.mb-bot img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    -webkit-user-select: none;
+    user-select: none;
+}
+/* The eyes open and blink around their own line (the bots' eye line, 24.7%
+   from the top); once out bot_blink.js blinks them. */
+.mb-eyes {
+    opacity: 0;
+    transform-origin: 50% 24.7%;
+}
+.mb-bot.home .mb-eyes { opacity: 1; }

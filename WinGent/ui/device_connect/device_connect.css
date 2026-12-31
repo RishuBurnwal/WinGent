@@ -1,0 +1,329 @@
+/* =====================================================================
+   Connect Device — the Settings section for phone automation. Two options:
+   iPhone (iOS/WebDriverAgent) and Android (adb + the phone helper). Each
+   row expands into a device picker + connection state + one action.
+   Wired by device_connect/device_connect.js. Matches the light settings theme;
+   accent green when connected, amber while connecting.
+   ===================================================================== */
+.device-list {
+    display: flex;
+    flex-direction: column;
+    gap: clamp(8px, 1vw, 12px);
+}
+
+/* One selectable platform row (tile-like). */
+/* iOS needs a Mac (Xcode), so on Windows and Linux Connect Device lists the
+   Android phone alone (index.html sets data-host). */
+html:not([data-host="mac"]) #deviceOptioniOS,
+html:not([data-host="mac"]) #devicePaneliOS { display: none; }
+
+.device-option {
+    display: flex;
+    align-items: center;
+    gap: clamp(10px, 1.2vw, 14px);
+    padding: clamp(10px, 1.1vw, 14px) clamp(12px, 1.4vw, 16px);
+    border: 1px solid rgba(0, 0, 0, 0.1);
+    border-radius: clamp(10px, 1.2vw, 14px);
+    background: rgba(0, 0, 0, 0.02);
+    cursor: pointer;
+    user-select: none;
+    transition: border-color 0.2s ease, background 0.2s ease;
+}
+.device-option:hover {
+    border-color: rgba(146, 146, 216, 0.55);   /* app accent #9292d8 */
+    background: rgba(146, 146, 216, 0.06);
+}
+.device-option.is-open {
+    border-color: rgba(146, 146, 216, 0.65);
+    background: rgba(146, 146, 216, 0.07);
+}
+
+.device-name {
+    flex: 1 1 auto;
+    font-size: clamp(13px, 1.3vw, 15px);
+    font-weight: 600;
+    color: rgba(70, 70, 70, 0.95);
+}
+
+/* chevron points right; rotates down when the row is expanded */
+.device-chevron {
+    width: 16px;
+    height: 16px;
+    flex: 0 0 auto;
+    color: rgba(120, 120, 120, 0.7);
+    transition: transform 0.25s ease;
+}
+.device-chevron svg { width: 100%; height: 100%; display: block; }
+.device-option.is-open .device-chevron { transform: rotate(90deg); }
+
+/* Expandable device panel — a clean pairing flow in the app's transparent
+   theme (no dark console). Just a status line, an optional device/steps block,
+   and one action button. */
+.device-panel {
+    margin-top: -4px;
+    border: 1px solid rgba(0, 0, 0, 0.08);
+    border-radius: clamp(10px, 1.2vw, 14px);
+    background: rgba(0, 0, 0, 0.015);
+}
+.device-panel[hidden] { display: none; }
+
+.dc-flow {
+    display: flex;
+    flex-direction: column;
+    gap: clamp(10px, 1.2vw, 14px);
+    padding: clamp(14px, 1.6vw, 18px) clamp(14px, 1.6vw, 18px) clamp(16px, 1.8vw, 20px);
+}
+
+/* status line: spinner OR check + text */
+.dc-status {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: clamp(13px, 1.3vw, 15px);
+    color: rgba(70, 70, 70, 0.95);
+    font-weight: 500;
+}
+.dc-status[data-state="paired"] { color: #3a9b63; font-weight: 600; }
+.dc-status[data-state="error"] { color: #c25454; }
+
+/* spinner (drifts through the same accent hues as the rest of the app) */
+.dc-spinner {
+    width: 15px;
+    height: 15px;
+    flex: 0 0 auto;
+    border-radius: 50%;
+    border: 1.8px solid rgba(146, 146, 216, 0.3);
+    border-top-color: #9292d8;
+    animation: dc-spin 0.8s linear infinite;
+    box-sizing: border-box;
+}
+.dc-spinner[hidden] { display: none; }
+@keyframes dc-spin { to { transform: rotate(360deg); } }
+
+/* success check */
+.dc-check {
+    width: 16px;
+    height: 16px;
+    flex: 0 0 auto;
+    border-radius: 50%;
+    background: #4bbf7a;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+}
+.dc-check[hidden] { display: none; }
+.dc-check::after {
+    content: "";
+    width: 4px;
+    height: 8px;
+    border: solid #fff;
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg) translate(-0.5px, -1px);
+}
+
+/* dropdown fields (Apple Account / Device) */
+.dc-field { display: flex; flex-direction: column; gap: 6px; }
+.dc-label {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    font-weight: 700;
+    color: rgba(120, 120, 120, 0.85);
+}
+.dc-select {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 12px;
+    border: 1px solid rgba(0, 0, 0, 0.12);
+    border-radius: 9px;
+    background: #fff;
+    cursor: pointer;
+}
+.dc-select-value {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: clamp(12.5px, 1.2vw, 14px);
+    color: rgba(70, 70, 70, 0.95);
+}
+.dc-select-value.placeholder { color: rgba(140, 140, 140, 0.85); }
+.dc-select-chevron {
+    width: 14px;
+    height: 14px;
+    flex: 0 0 auto;
+    color: rgba(120, 120, 120, 0.7);
+    transition: transform 0.2s ease;
+}
+.dc-select.is-open .dc-select-chevron { transform: rotate(180deg); }
+
+/* Bundle ID: the dropdowns' box, typed into (click to edit, Enter saves) */
+.dc-bundle { cursor: text; }
+.dc-bundle:focus-within { border-color: rgba(0, 0, 0, 0.28); }
+.dc-bundle.is-invalid { border-color: #c25454; }
+.dc-bundle-input {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    font: inherit;
+    font-size: clamp(12.5px, 1.2vw, 14px);
+    color: rgba(70, 70, 70, 0.95);
+}
+.dc-bundle-input:disabled { color: rgba(140, 140, 140, 0.85); }
+.dc-bundle-icon {
+    width: 14px;
+    height: 14px;
+    flex: 0 0 auto;
+    color: rgba(120, 120, 120, 0.7);
+}
+.dc-bundle:focus-within .dc-bundle-icon { color: rgba(70, 70, 70, 0.9); }
+.dc-select-menu {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    right: 0;
+    z-index: 10;
+    background: #fff;
+    border: 1px solid rgba(0, 0, 0, 0.12);
+    border-radius: 9px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+    padding: 5px;
+    display: none;
+    max-height: 190px;
+    overflow-y: auto;
+}
+.dc-select.is-open .dc-select-menu { display: block; }
+.dc-menu-item {
+    padding: 8px 10px;
+    border-radius: 7px;
+    font-size: clamp(12.5px, 1.2vw, 14px);
+    color: rgba(70, 70, 70, 0.95);
+    cursor: pointer;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.dc-menu-item:hover { background: rgba(146, 146, 216, 0.1); }
+.dc-menu-item.selected { background: rgba(146, 146, 216, 0.16); font-weight: 600; }
+.dc-menu-item.add { color: #7c7cc9; font-weight: 600; border-top: 1px solid rgba(0,0,0,0.06); margin-top: 3px; }
+.dc-menu-empty {
+    padding: 10px;
+    font-size: 12.5px;
+    color: rgba(140, 140, 140, 0.9);
+    text-align: center;
+}
+
+/* steps card */
+
+.dc-steps {
+    font-size: clamp(12px, 1.2vw, 13.5px);
+    line-height: 1.55;
+    color: rgba(90, 90, 90, 0.9);
+    background: rgba(146, 146, 216, 0.07);
+    border: 1px solid rgba(146, 146, 216, 0.25);
+    border-radius: 10px;
+    padding: 11px 13px;
+}
+.dc-steps[hidden] { display: none; }
+.dc-steps ol { margin: 6px 0 0; padding-left: 18px; }
+.dc-steps li { margin: 3px 0; }
+.dc-steps b { color: rgba(60, 60, 60, 0.95); font-weight: 600; }
+/* a command to run in Terminal (WebDriverAgent, adb): selectable, wraps a long path */
+.dc-steps code.dc-cmd {
+    display: block;
+    margin-top: 7px;
+    padding: 7px 9px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11.5px;
+    line-height: 1.45;
+    color: rgba(50, 50, 50, 0.95);
+    background: rgba(255, 255, 255, 0.85);
+    border: 1px solid rgba(0, 0, 0, 0.08);
+    border-radius: 7px;
+    word-break: break-all;
+    user-select: text;
+    -webkit-user-select: text;
+}
+
+/* paired-devices list (paired_devices.json) */
+.dc-paired {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    padding-top: 10px;
+    border-top: 1px solid rgba(0, 0, 0, 0.07);
+}
+.dc-paired[hidden] { display: none; }
+.dc-paired-list { display: flex; flex-direction: column; gap: 5px; }
+.dc-paired-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 7px 10px;
+    border: 1px solid rgba(0, 0, 0, 0.08);
+    border-radius: 9px;
+    background: rgba(0, 0, 0, 0.015);
+}
+.dc-paired-name {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: clamp(12.5px, 1.2vw, 14px);
+    color: rgba(70, 70, 70, 0.95);
+    font-weight: 500;
+}
+.dc-paired-udid {
+    flex: 0 0 auto;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11px;
+    color: rgba(140, 140, 140, 0.85);
+}
+.dc-paired-remove {
+    flex: 0 0 auto;
+    border: none;
+    background: transparent;
+    color: rgba(150, 150, 150, 0.8);
+    font-size: 15px;
+    line-height: 1;
+    padding: 3px 6px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: color 0.2s ease, background 0.2s ease;
+}
+.dc-paired-remove:hover { color: #c25454; background: rgba(194, 84, 84, 0.1); }
+
+/* single action button (Pair / Add Apple Account / I've trusted it / Try again) */
+.dc-action {
+    align-self: flex-start;
+    padding: 9px 18px;
+    border: none;
+    border-radius: 10px;
+    background: rgba(146, 146, 216, 0.92);
+    color: #fff;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    font-size: clamp(12.5px, 1.2vw, 14px);
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s ease, opacity 0.2s ease;
+}
+.dc-action:hover:not(:disabled) { background: rgba(146, 146, 216, 1); }
+.dc-action:disabled { opacity: 0.5; cursor: not-allowed; }
+.dc-action[hidden] { display: none; }
+/* Yes / No inside the steps card (Install adb): the action button's look, side by side */
+.dc-confirm { display: flex; gap: 8px; margin-top: 10px; }
+.dc-confirm .dc-action { flex: 1; margin: 0; }
+.dc-action.ghost {
+    background: transparent;
+    color: rgba(120, 120, 120, 0.95);
+    border: 1px solid rgba(0, 0, 0, 0.15);
+}
+.dc-action.ghost:hover:not(:disabled) { color: rgba(70, 70, 70, 1); border-color: rgba(0, 0, 0, 0.3); }

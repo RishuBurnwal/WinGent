@@ -1,0 +1,3 @@
+[ui] The Chromium window needs Electron 44.9.1: a 158 MB download, once, from Electron's GitHub releases, 386 MB on disk in C:\Users\rishu\AppData\Local\AutoCua\electron; `C:\Users\rishu\Desktop\AutoCua-main\venv\Scripts\python.exe -m AutoCua.utils.electron` installs it.
+[ui] Opening the pywebview window.
+[telegram] BOT NOT STARTED: TELEGRAM_BOT_TOKEN not found in C:\Users\rishu\Desktop\AutoCua-main\.env. Connect the bot in Settings, or paste your @BotFather token there.

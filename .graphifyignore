@@ -1,0 +1,7 @@
+# Ignore reference clone and scratch/artifact folders from knowledge graph extraction
+temp/
+memory/
+project-audit/
+node_modules/
+target/
+venv/

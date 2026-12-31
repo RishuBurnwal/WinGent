@@ -1,0 +1,41 @@
+/* The intro splash's CSS: the video that fills #splashOverlay
+   (intro_animation.tsx). The overlay itself (.splash-overlay, css/style.css)
+   gives the white background and fades out on the hand-off.
+   ------------------------------------------------------------------
+   intro_animation.mp4: 2280x1344 (the window's 1140x672 at 2x), 60 fps,
+   400 frames, 6.67 s, H.264. What it shows, from the first frame:
+     0.10s           the team fades in big (only Computer use shows, the
+                     others wait behind it), grows out of a blur, wakes up
+                     and blinks
+     1.50s - 3.30s   it shrinks and rises into place on the bottom edge,
+                     the others fan out from behind it into the lineup
+     1.50s - 4.30s   "Automatic Computer use agent" rises in the middle
+                     and collapses into "WinGent"
+     4.50s - 5.50s   one shimmer crosses "WinGent", the bots blink along,
+                     left to right
+     5.75s - 6.65s   everything fades to white; then the intro posts
+                     'splashDone' and script.js fades the overlay, which
+                     brings the app in
+   With reduced motion: the lineup under "WinGent" (5.6 s), still, and the
+   hand-off at 0.60s.
+
+   It was recorded from the live intro this file and intro_animation.tsx
+   drew until 2026-12-13 (git a6f6465): every animation paused and set to
+   each frame's exact time (n / 60 s), drawn at 4x and shrunk to 2x, so
+   nothing steps or jitters; one keyframe only (a keyframe each second made
+   the still bots' texture pop for a frame).
+   ------------------------------------------------------------------ */
+.splash-video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  /* Made for the window's shape when it opens; another shape crops a
+     little off its edges rather than showing bars. */
+  object-fit: cover;
+  display: block;
+  background: #FFFFFF;
+  pointer-events: none;
+  -webkit-user-select: none;
+  user-select: none;
+}

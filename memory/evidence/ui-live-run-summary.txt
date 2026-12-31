@@ -1,0 +1,4 @@
+first request: POST /ok/v1/chat/completions
+  auth header present: True | bearer prefix ok: True
+  model: mock-model | max_tokens: 32768 | reasoning_effort: low | tool_choice: auto | tools: 22
+  messages: 2 | image parts: 0

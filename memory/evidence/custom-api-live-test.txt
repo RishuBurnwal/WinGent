@@ -1,0 +1,63 @@
+== 1. Settings store ==
+PASS  reject unknown protocol  [Protocol must be one of: anthropic, openai, openai_responses]
+PASS  reject bad base URL  [Base URL must be a valid http:// or https:// URL (with a host)]
+PASS  reject malformed port in base URL  [Base URL must be a valid http:// or https:// URL (with a host)]
+PASS  reject max_output > context_window  [Max output cannot be larger than the context window]
+PASS  save defaults (200000 / 32768 / low)  [{"id": "custom_b3b4e6c7", "name": "Mock OpenAI", "protocol": "openai", "protocol_label": "openai (Chat Completions)", "base_url": "http://127.0.0.1:28199/ok", "context_window": 200000, "max_output": 32768, "thinking_effort": "low", "has_key": true}]
+PASS  API key stored in .env, not in custom_providers.json  [CUSTOM_B3B4E6C7_API_KEY]
+PASS  has_key true
+PASS  edit keeps key when api_key empty
+== 2. Provider listing / model discovery ==
+PASS  custom provider in /api/providers list
+PASS  models discovered from API /models  [['mock-model', 'mock-model-2']]
+PASS  get_provider_api_key returns custom key
+== 3. openai (Chat Completions) protocol ==
+PASS  openai: response text  [{'text': 'hello from mock openai', 'tool_calls': [{'id': 'call_1', 'name': 'done', 'arguments': {'summary': 'ok'}}], 'provider_meta': {}}]
+PASS  openai: tool call normalized  [[{'id': 'call_1', 'name': 'done', 'arguments': {'summary': 'ok'}}]]
+PASS  openai: path /ok/v1/chat/completions  [/ok/v1/chat/completions]
+PASS  openai: Bearer key header
+PASS  openai: max_tokens = form Max output  [12345]
+PASS  openai: thinking effort sent as reasoning_effort
+PASS  openai: tools + tool_choice auto
+PASS  openai: NO image sent (Image input option removed)
+PASS  custom model info: vision False, max_tokens, context_window  [{'api_name': 'mock-model', 'display_name': 'mock-model', 'vision': False, 'json_mode': True, 'max_tokens': 12345, 'context_window': 128000, 'thinking_effort': 'high', 'tool_choice': 'auto'}]
+== 4. anthropic protocol ==
+PASS  anthropic: response text  [{'text': 'hello from mock anthropic', 'tool_calls': [{'id': 'toolu_1', 'name': 'done', 'arguments': {'summary': 'ok'}}], 'provider_meta': {'anthropic_content': [{'type': 'thinking', 'thinking': 'mock thinking', 'signature': 'sig-mock'}, {'type': 'text', 'text': 'hello from mock anthropic'}, {'type': 'tool_use', 'id': 'toolu_1', 'name': 'done', 'input': {'summary': 'ok'}}]}}]
+PASS  anthropic: tool call normalized  [[{'id': 'toolu_1', 'name': 'done', 'arguments': {'summary': 'ok'}}]]
+PASS  anthropic: path /ok/v1/messages  [/ok/v1/messages]
+PASS  anthropic: x-api-key + anthropic-version headers
+PASS  anthropic: system top-level, user message
+PASS  anthropic: max_tokens = form Max output  [32768]
+PASS  anthropic: tools as input_schema
+PASS  anthropic: thinking adaptive + output_config effort low  [({'type': 'adaptive'}, {'effort': 'low'})]
+PASS  anthropic: NO image sent
+PASS  anthropic: second turn replays thinking + tool_use blocks  [[{'role': 'assistant', 'content': [{'type': 'thinking', 'thinking': 'mock thinking', 'signature': 'sig-mock'}, {'type': 'text', 'text': 'hello from mock anthropic'}, {'type': 'tool_use', 'id': 'toolu_]
+PASS  anthropic: tool result sent as tool_result block  [[{'type': 'tool_result', 'tool_use_id': 'toolu_1', 'content': 'ok'}]]
+PASS  anthropic: second turn ok
+== 5. openai_responses (Responses) protocol ==
+PASS  responses: response text  [{'text': 'hello from mock responses', 'tool_calls': [{'id': 'call_r1', 'name': 'done', 'arguments': {'summary': 'ok'}}], 'provider_meta': {}}]
+PASS  responses: tool call normalized  [[{'id': 'call_r1', 'name': 'done', 'arguments': {'summary': 'ok'}}]]
+PASS  responses: path /ok/v1/responses  [/ok/v1/responses]
+PASS  responses: Bearer key header
+PASS  responses: max_output_tokens = form Max output  [32768]
+PASS  responses: reasoning.effort = medium  [{'effort': 'medium'}]
+PASS  responses: tools flat + tool_choice  [[{'type': 'function', 'name': 'done', 'description': 'Finish the task with a short summary.', 'parameters': {'type': 'object', 'properties': {'summary': {'type']
+PASS  responses: input has no image
+== 6. Auto API fallback ==
+[fallback] custom_14f7367d failed (Custom API request failed: HTTP 500: {"error": {"message": "mock failure"}}); trying the next configured API
+[fallback] trying Mock OpenAI Edited (mock-model)...
+[fallback] Mock OpenAI Edited answered.
+PASS  fallback ON: failed primary answered by another API  [{'text': 'hello from mock openai', 'tool_calls': [{'id': 'call_1', 'name': 'done', 'arguments': {'summary': 'ok'}}], 'provider_meta': {}}]
+PASS  fallback ON: /fail tried first, then /ok  [['/fail/v1/chat/completions', '/ok/v1/chat/completions']]
+⚠️ mock-model request failed (attempt 1/3): Custom API request failed: HTTP 500: {"error": {"message": "mock failure"}}
+   Retrying in 1 second with a fresh message copy...
+⚠️ mock-model request failed (attempt 2/3): Custom API request failed: HTTP 500: {"error": {"message": "mock failure"}}
+   Retrying in 1 second with a fresh message copy...
+❌ mock-model request failed after 3 attempts: Custom API request failed: HTTP 500: {"error": {"message": "mock failure"}}
+PASS  fallback OFF: error is raised, no other API called  [Custom API request failed: HTTP 500: {"error": {"message": "mock failure"}}]
+== 7. Delete ==
+PASS  delete removes provider
+PASS  delete clears the key
+
+== SUMMARY ==
+45/45 checks passed

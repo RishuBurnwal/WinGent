@@ -1,0 +1,224 @@
+// Agent mode — wires the composer's bottom-left mode picker (agent_mode.tsx; transparent
+// trigger showing the selected mode's logo + name, menu floating above with
+// Computer use / Mobile use / Coder / Browser). Always exactly one mode
+// selected (default Computer use); picking another swaps trigger label + logo.
+// Same wire-on-ready pattern as the other components (mounts on 'chatinput:ready').
+//
+// Each change dispatches 'agentmode:changed' (detail {mode, sub});
+// agent_mode/ios_session.js listens and drives the iPhone's WDA session
+// (Mobile use → iOS pairs it; anything else disconnects). 'agentmode:set'
+// (detail {mode, sub?}) sets the selection SILENTLY — used by chat.js for New
+// chat and a reopened chat's lock.
+//
+// Coder also has Auto / Manual, kept here and picked in the strip above the
+// chat box (chat_input/strip_picker.js). Each real change dispatches
+// 'shellinput:changed' (detail {mode:'auto'|'manual'}); cli_stage.js gives the
+// terminal's prompt to you (Manual) or the agent (Auto). 'shellinput:set'
+// ({mode}) asks for one (the strip's picker, and the terminal, which turns
+// Manual on when you click into it). The value is mirrored as
+// data-shell-input on #agentModeWrap and the composer.
+(function () {
+    'use strict';
+
+    function wire(wrap) {
+        var btn = wrap.querySelector('#agentBtn');
+        var menu = wrap.querySelector('#agentMenu');
+        var chev = wrap.querySelector('#agentChev');
+        var curLabel = wrap.querySelector('#agentCurLabel');
+        var opts = menu.querySelectorAll('.agent-opt');
+        var subopts = menu.querySelectorAll('.agent-subopt');
+
+        // Two-level selection: the mode, plus each mode's chosen sub-option
+        // (remembered per mode). Only Computer use has a default (This PC);
+        // Mobile use starts with NO platform picked.
+        var state = { mode: 'computer', subs: { computer: 'thispc', mobile: null, coder: null, browser: null } };
+        var MODE_LABEL = {
+            computer: 'Computer use', mobile: 'Mobile use',
+            coder: 'Coder', browser: 'Browser'
+        };
+        var SUB_LABEL = { thispc: 'This PC', daisy: 'Daisy chain', ios: 'iOS', android: 'Android' };
+        // iOS needs a Mac: its row is hidden elsewhere (agent_mode.css), and a
+        // selection that names it (a reopened chat's) is not restored.
+        var IOS_HERE = document.documentElement.dataset.host === 'mac';
+
+        // Modes with NO sub-menu at all. They're selectable on their own, so
+        // they must skip the "pick a sub-option first" gate below that Mobile
+        // use relies on. Their sub stays null, which means no sub logo on the
+        // trigger and no " on X" suffix in the running placeholder.
+        var NO_SUB_MODES = { coder: true, browser: true };
+
+        // Per-chat mode lock: once a chat has run in one mode it stays there —
+        // the OTHER rows grey out with an "Open a new chat" hover hint.
+        // Driven by 'agentmode:lock' (detail {mode:'computer'|'mobile'|'coder'|'browser'|null});
+        // null unlocks (fresh chat that never ran).
+        var lockedMode = null;
+        var wrapRows = wrap.querySelectorAll('.agent-opt-wrap');
+
+        // Coder's Auto / Manual (always Auto outside Coder).
+        var shellInput = 'auto';
+
+        function paint() {
+            opts.forEach(function (o) {
+                var on = (o.dataset.mode === state.mode);
+                o.classList.toggle('selected', on);
+                o.setAttribute('aria-checked', on ? 'true' : 'false');
+            });
+            subopts.forEach(function (s) {
+                var mode = s.closest('.agent-opt-wrap').dataset.mode;
+                var on = (state.subs[mode] === s.dataset.sub);
+                s.classList.toggle('selected', on);
+                s.setAttribute('aria-checked', on ? 'true' : 'false');
+            });
+            wrap.dataset.mode = state.mode;                       // mode logo (CSS)
+            wrap.dataset.sub = state.subs[state.mode] || 'none';  // sub logo; This PC/none -> nothing
+            // Mirror the mode onto the composer so SIBLING controls can react in
+            // pure CSS (the picker sits after them, so ~ / + can't reach back).
+            // Used by chat_input.css to drop the Fast/Quality toggle in Coder.
+            if (wrap.parentElement) wrap.parentElement.dataset.agentMode = state.mode;
+            curLabel.textContent = MODE_LABEL[state.mode];
+            wrap.dataset.shellInput = shellInput;
+            if (wrap.parentElement) wrap.parentElement.dataset.shellInput = shellInput;
+            Array.prototype.forEach.call(wrapRows, function (w) {
+                w.classList.toggle('mode-locked', !!lockedMode && w.dataset.mode !== lockedMode);
+            });
+        }
+
+        // Auto / Manual's one writer. Manual only in Coder and never during a run
+        // (a run is the agent's); announced only when it really changes.
+        function setShellInput(v) {
+            var ci = document.querySelector('.chat-input');
+            var running = !!(ci && ci.classList.contains('agent-active'));
+            var next = (v === 'manual' && state.mode === 'coder' && !running) ? 'manual' : 'auto';
+            var changed = next !== shellInput;
+            shellInput = next;
+            paint();
+            if (changed) document.dispatchEvent(new CustomEvent('shellinput:changed', { detail: { mode: next } }));
+        }
+
+        function commit() {
+            // Leaving Mobile use drops its platform tick: iOS/Android are only
+            // ticked while they ARE the selection (pairing closed = no tick).
+            if (state.mode !== 'mobile') state.subs.mobile = null;
+            if (state.mode !== 'coder') setShellInput('auto');   // Manual is Coder's only
+            paint();
+            // Announced for the future wiring (ios_session etc.); nothing
+            // listens yet — connection stays unattached by design.
+            document.dispatchEvent(new CustomEvent('agentmode:changed', {
+                detail: { mode: state.mode, sub: state.subs[state.mode] }
+            }));
+            setTimeout(function () { setOpen(false); }, 180);
+        }
+
+        var open = false;
+        function setOpen(v) {
+            open = v;
+            btn.setAttribute('aria-expanded', v ? 'true' : 'false');
+            menu.classList.toggle('open', v);
+            chev.style.transform = v ? 'rotate(180deg)' : 'rotate(0deg)';
+        }
+
+        btn.addEventListener('click', function () { setOpen(!open); });
+
+        // Main row: select that mode — but ONLY if it has a sub-option picked.
+        // Mobile use has no default platform, so clicking it before choosing
+        // iOS/Android selects nothing: the list just closes and the previous
+        // selection (Computer use) stands. Computer use always has This PC.
+        opts.forEach(function (opt) {
+            opt.addEventListener('click', function () {
+                var mode = opt.dataset.mode;
+                if (lockedMode && mode !== lockedMode) return;   // chat is locked to the other mode
+                if (!NO_SUB_MODES[mode] && !state.subs[mode]) {
+                    setTimeout(function () { setOpen(false); }, 120);
+                    return;               // no platform picked -> no selection change
+                }
+                state.mode = mode;
+                commit();
+            });
+        });
+
+        // Sub row: select that sub-option AND its parent mode.
+        subopts.forEach(function (s) {
+            s.addEventListener('click', function (e) {
+                e.stopPropagation();
+                var mode = s.closest('.agent-opt-wrap').dataset.mode;
+                if (lockedMode && mode !== lockedMode) return;   // chat is locked to the other mode
+                state.mode = mode;
+                state.subs[mode] = s.dataset.sub;
+                commit();
+            });
+        });
+
+        document.addEventListener('click', function (e) {
+            if (open && !e.target.closest('.agent-mode-wrap')) setOpen(false);
+        });
+
+        // While a run is ACTIVE the collapsed bar shouldn't say "Type your
+        // task..." — it shows what the agent is running as instead, e.g.
+        // "Agent mode: Computer use on This PC" / "Agent mode: Mobile use on
+        // iOS". Restored to the idle text when the run ends. (agent-active is
+        // observed passively, same pattern as the other components.)
+        var chatInput = document.querySelector('.chat-input');
+        if (chatInput) {
+            var idlePlaceholder = null;
+            var running = chatInput.classList.contains('agent-active');
+            new MutationObserver(function () {
+                var now = chatInput.classList.contains('agent-active');
+                if (now === running) return;
+                running = now;
+                if (now) {
+                    idlePlaceholder = chatInput.placeholder;
+                    var sub = state.subs[state.mode];
+                    chatInput.placeholder = 'Agent mode: ' + MODE_LABEL[state.mode] +
+                        (sub ? ' on ' + SUB_LABEL[sub] : '');
+                } else if (idlePlaceholder !== null) {
+                    chatInput.placeholder = idlePlaceholder;
+                    idlePlaceholder = null;
+                }
+                // A run just ended while you were already typing in the terminal (it is
+                // yours again a moment before the chat box is): the pill says Manual.
+                if (!now && state.mode === 'coder' && document.body.classList.contains('cli-typing')) setShellInput('manual');
+            }).observe(chatInput, { attributes: true, attributeFilter: ['class'] });
+        }
+
+        // Per-chat mode lock (chat.js on reopen/new-chat, chat_input.js on run
+        // start). Locking to a mode greys the other row; null unlocks.
+        document.addEventListener('agentmode:lock', function (e) {
+            var d = e.detail || {};
+            // Any real mode locks (the label map is the source of truth — coder
+            // included); anything else (null / garbage) unlocks.
+            lockedMode = MODE_LABEL[d.mode] ? d.mode : null;
+            paint();
+        });
+
+        // Programmatic, SILENT selection (no agentmode:changed) — e.g. New chat
+        // puts the menu back on Computer use (chat.js).
+        document.addEventListener('agentmode:set', function (e) {
+            var d = e.detail || {};
+            if (d.mode && MODE_LABEL[d.mode]) {
+                state.mode = d.mode;
+                if (d.sub !== undefined) state.subs[d.mode] = (d.sub === 'ios' && !IOS_HERE) ? null : d.sub;
+            }
+            if (state.mode !== 'mobile') state.subs.mobile = null;   // same rule as commit()
+            setShellInput('auto');                                    // paints
+        });
+
+        // A chat opened, or asked for: Auto / Manual follows.
+        document.addEventListener('chat:opened', function () { setShellInput('auto'); });
+        document.addEventListener('shellinput:set', function (e) { setShellInput((e.detail || {}).mode); });
+
+        paint();
+    }
+
+    // The control is in the chat box from the start (agent_mode.tsx); wire it
+    // once chat_input.js has wired the box.
+    var mounted = false;
+    function mount() {
+        var wrap = document.getElementById('agentModeWrap');
+        if (!wrap || mounted) return;
+        mounted = true;
+        wire(wrap);
+        document.dispatchEvent(new CustomEvent('agentmode:ready'));
+    }
+
+    document.addEventListener('chatinput:ready', mount);
+})();

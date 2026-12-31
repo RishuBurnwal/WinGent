@@ -1,0 +1,15 @@
+{
+  "name": "wingent-desktop",
+  "productName": "WinGent",
+  "version": "0.1.0",
+  "private": true,
+  "description": "WinGent's desktop window: the app in WinGent/ui, in Chromium",
+  "main": "main.js",
+  "scripts": {
+    "postinstall": "install-electron",
+    "start": "electron ."
+  },
+  "devDependencies": {
+    "electron": "44.9.1"
+  }
+}

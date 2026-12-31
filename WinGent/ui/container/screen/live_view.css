@@ -1,0 +1,431 @@
+/* =====================================================================
+   The Agent screen, live (live_view.js). A run that works on
+   the Agent screen shows "LIVE" below its bot. A click on it opens the
+   screen box big, in its own place in the chat: it grows down from where
+   it is, to the frame's bottom at most, with that screen as a film in it
+   (LIVE and Collapse on the film's top right corner), and in the room on
+   its right the list of what is open on that screen. The left bar, the
+   message and the chat box stay as they are. Flat, no shadow. The grow
+   and the shrink move by transform only.
+   ===================================================================== */
+
+/* "LIVE": a red pill, a white dot that breathes while it shows. */
+.live-btn,
+.live-mark {
+    align-items: center;
+    gap: 3.5px;
+    border-radius: 999px;
+    background: #e5484d;
+    color: #fff;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: 0.08em;
+    white-space: nowrap;
+    user-select: none;
+}
+.live-mark { display: flex; }
+.live-dot {
+    flex: 0 0 auto;
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: #fff;
+}
+@keyframes live-dot {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.35; }
+}
+
+/* The button: a part of the live turn in the bottom container's row, below
+   the run's bot (chain_bot.css: outside the container on its left, its top on
+   the container's top) and centred under it. There only while the run is on
+   (agent-screen-live), so it never takes room in a turn that holds a reply; seen from
+   the run's first picture (agent-screen-shot, live_view.js). */
+.chat-turn.live > .live-btn {
+    grid-row: 5;
+    grid-column: 1;
+    position: relative;
+    z-index: 3;
+    justify-self: start;
+    align-self: start;
+    margin: calc(var(--reply-bot-h) + 5px) 0 0;
+    translate: calc((var(--reply-bot-w) - 100%) / 2) 0;
+    border: 0;
+    padding: 3px 6px 3px 5px;
+    font-size: 8px;
+    cursor: pointer;
+    display: none;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.3s ease, background-color 0.15s ease;
+}
+.chat-turn.live.agent-screen-live > .live-btn { display: flex; }
+.chat-turn.live.agent-screen-live.agent-screen-shot > .live-btn {
+    opacity: 1;
+    pointer-events: auto;
+}
+.chat-turn.live > .live-btn:hover { background: #d93d42; }
+.chat-turn.live > .live-btn:active { background: #cf363b; }
+.chat-turn.live.agent-screen-live.agent-screen-shot .live-dot {
+    animation: live-dot 1.6s ease-in-out infinite;
+}
+/* It goes where the container goes: under a full-size stage (Skills). */
+.main-grid:has(.big-center-zone.active) .live-btn {
+    visibility: hidden;
+}
+
+/* Opened big (agent-screen-open): the turn's screen is as wide as the row lets it be
+   beside the room for the list (--live-side), and no taller than the frame
+   leaves under the message (the chat is a size container: cqw, cqh). The
+   screen box, the room the bottom container makes for it and its height all
+   follow these two, as they do for the small screen (chat_scroll.css,
+   screen.css, agent.css). */
+.chat-turn.live.agent-screen-open {
+    --live-side: clamp(128px, 20cqw, 190px);
+    --live-max-w: calc(100cqw - var(--reply-bot-w) - var(--reply-bot-gap) - 2px - 3 * var(--bl-pad-x) - var(--live-side));
+    --live-max-h: calc(100cqh - var(--turn-msg-h) - var(--msg-gap) - 2 * var(--bl-pad-y) - 2px);
+    --screen-w: max(120px, min(var(--live-max-w), calc(var(--live-max-h) * var(--screen-ar, 1.6))));
+    --screen-h: calc(var(--screen-w) / var(--screen-ar, 1.6));
+}
+/* The bottom container reaches the frame's right side then: the film, and
+   the room right of it. The tool line and the tracking progress are out of
+   the page meanwhile (live_view.js has them measure themselves again after). */
+.chat-turn.live.agent-screen-open > .agent-container:not(.show-reply) {
+    margin-right: 0;
+}
+.chat-turn.live.agent-screen-open > .agent-container:not(.show-reply) > .tool-panel,
+.chat-turn.live.agent-screen-open > .agent-container:not(.show-reply) > .tracking-panel,
+.chat-turn.live.agent-screen-open > .agent-container:not(.show-reply) > .tool-line {
+    display: none;
+}
+
+/* The room right of the film: what is open on the Agent screen, in the
+   tracking progress's own look (its caption, its dot, its type). */
+.agent-container > .live-opened { display: none; }     /* over agent.css's .bl-panel, which comes later */
+.chat-turn.live.agent-screen-open > .agent-container:not(.show-reply) > .live-opened {
+    display: flex;
+    grid-column: 1 / -1;
+    animation: live-opened-in 0.3s ease 0.2s both;
+}
+@keyframes live-opened-in {
+    from { opacity: 0; }
+}
+.live-opened.is-empty { visibility: hidden; }
+.live-opened-label {
+    flex: 0 0 auto;
+    font-family: Georgia, 'Times New Roman', 'Iowan Old Style', serif;
+    font-style: italic;
+    font-size: clamp(9.5px, 0.95vw, 11.5px);
+    font-weight: 400;
+    letter-spacing: 0.01em;
+    color: rgba(60, 60, 60, 0.8);
+    user-select: none;
+}
+.live-opened-list {
+    display: flex;
+    flex-direction: column;
+    gap: clamp(8px, 1.5vh, 11px);
+    margin-top: clamp(10px, 1.9vh, 13px);
+    min-height: 0;
+    overflow: hidden;
+}
+.live-opened-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
+        "Liberation Mono", "Courier New", monospace;
+    font-size: clamp(11px, 1.1vw, 12.5px);
+    line-height: 16px;
+    color: rgba(60, 60, 60, 0.85);
+    overflow-wrap: anywhere;
+}
+.live-opened-item::before {
+    content: "";
+    flex: 0 0 auto;
+    width: 8px;
+    height: 8px;
+    margin: 4px;
+    border-radius: 50%;
+    background: #9292d8;
+}
+
+/* The screen box, big: no moving background, the picture fills it to its
+   round corners, and it has the thin line. live_view.js moves it between its
+   two sizes from its top left corner. */
+.chat-turn.live > .screen-container {
+    transform-origin: 0 0;
+    transition: border-color 0.3s ease;
+}
+.chat-turn.live.agent-screen-open > .screen-container {
+    border-color: rgba(0, 0, 0, 0.08);
+}
+.chat-turn.live.agent-screen-open > .screen-container .cu-bg {
+    opacity: 0;
+}
+.chat-turn.live.agent-screen-open > .screen-container .screenshot-frame {
+    inset: 0;
+}
+.chat-turn.live.agent-screen-open > .screen-container .screenshot-frame .stream-image {
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    max-height: none;
+    border-radius: 0;
+}
+
+/* The film, over the screenshot, once its first picture is in (has-film on
+   the turn). Until then, and where there is no film, the screenshot shows:
+   it keeps taking the box's own pictures. */
+.screenshot-frame .live-film {
+    display: none;
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+}
+.chat-turn.live.has-film .screenshot-frame .live-film {
+    display: block;
+}
+
+/* On the film's top right corner: LIVE, then Collapse. In once the box has
+   grown, out as it goes back. */
+.screenshot-frame .live-bar {
+    position: absolute;
+    z-index: 2;
+    top: 10px;
+    right: 10px;
+    display: flex;
+    align-items: stretch;
+    gap: 6px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.12s ease;
+}
+.chat-turn.live.agent-screen-open .screenshot-frame .live-bar {
+    opacity: 1;
+    pointer-events: auto;
+    transition: opacity 0.25s ease 0.3s;
+}
+.live-bar .live-mark {
+    gap: 4px;
+    padding: 0 9px 0 8px;
+    font-size: 10px;
+}
+.live-bar .live-dot {
+    width: 5px;
+    height: 5px;
+}
+.live-collapse {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    margin: 0;
+    border: 0;
+    border-radius: 999px;
+    padding: 5px 10px 5px 8px;
+    background: rgba(24, 24, 27, 0.86);
+    color: #fff;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    font-size: 10px;
+    font-weight: 600;
+    line-height: 1;
+    letter-spacing: 0.01em;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+}
+.live-collapse svg {
+    flex: 0 0 auto;
+    width: 10.5px;
+    height: 10.5px;
+}
+.live-collapse:hover { background: rgb(24, 24, 27); }
+.live-collapse:focus { outline: none; }
+.live-collapse:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 1px;
+}
+
+/* app_exchange on the Mac's Agent screen (live_view.js exchangeDone): Done, in
+   the middle of the strip's "Agent running…" row (chat_input.css .strip-run),
+   a little lower than the row, in Yes's look and the strip's type. The
+   agent's live text there rests meanwhile, so none of it runs under Done.
+   It comes and goes at the strip's one speed (--strip-speed, chat_input.css),
+   as all of the strip does: the way in here, the way out in live_view.js
+   (goAway). */
+.strip-run:has(> .live-done) {
+    position: relative;
+}
+.strip-run:has(> .live-done) > .agent-text {
+    visibility: hidden;
+}
+.strip-run > .live-done {
+    position: absolute;
+    inset: 0;
+    margin: auto;
+    width: fit-content;
+    height: calc(var(--row) - 6px);
+    animation: live-done-in var(--strip-speed) ease both;
+}
+/* Hidden till it fades in, so it takes no press before it shows (Yes was
+   where it stands). */
+@keyframes live-done-in {
+    from { opacity: 0; visibility: hidden; }
+}
+
+/* Take back on the Mac's Agent screen (live_view.js showLent): one small
+   button for each app of the user's that is lent to the agent, at the right
+   end of the "Agent running…" row, in No's look. The agent's live text gives
+   way to them. They come and go as Done does, at the strip's one speed. */
+.strip-run > .live-backs {
+    display: flex;
+    gap: 6px;
+    flex-shrink: 0;
+    margin-left: auto;
+    padding-left: 8px;
+    animation: live-done-in var(--strip-speed) ease both;
+}
+/* Going (live_view.js goAway): nothing to press any more. */
+.strip-run > .going {
+    pointer-events: none;
+}
+.strip-run > .live-backs > .live-back {
+    height: calc(var(--row) - 6px);
+    max-width: 200px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* push_screen on Linux's Agent screen (live_view.js screenHands): the Agent
+   screen is with the user. It fills the page, over everything in it, as a
+   film of its own, its picture as big as fits the room above the button
+   (live_view.js sizes it), and takes their mouse and keyboard. The white
+   button is their Done: it stands in a strip of its own under the picture,
+   at the bottom middle, so it covers nothing of the Agent screen. */
+.live-hands {
+    position: fixed;
+    inset: 0;
+    z-index: 100000;
+    display: flex;
+    flex-direction: column;
+    background: #0e0b1a;
+}
+.live-hands-stage {
+    flex: 1 1 0;
+    min-height: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+}
+.live-hands-film {
+    display: block;
+    flex: 0 0 auto;
+    max-width: none;
+    background: #000;
+    cursor: default;
+    user-select: none;
+    -webkit-user-drag: none;
+}
+/* The glow of a visit, as on Windows: the soft lavender light along the
+   screen's four edges that Full control shows while an agent works
+   (utils/agent_glow.py: its colours, 6% of the short edge deep, strongest at
+   the edge, and its slow breath). A click goes through it. */
+.live-hands-glow {
+    --live-hands-edge: max(16px, 6vmin);
+    --live-hands-light: rgba(143, 123, 201, 0.32), rgba(164, 145, 221, 0.18) 25%, rgba(184, 167, 240, 0.08) 50%,
+                        rgba(198, 185, 245, 0.02) 75%, rgba(212, 203, 250, 0);
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background:
+        linear-gradient(to bottom, var(--live-hands-light)) top / 100% var(--live-hands-edge) no-repeat,
+        linear-gradient(to top, var(--live-hands-light)) bottom / 100% var(--live-hands-edge) no-repeat,
+        linear-gradient(to right, var(--live-hands-light)) left / var(--live-hands-edge) 100% no-repeat,
+        linear-gradient(to left, var(--live-hands-light)) right / var(--live-hands-edge) 100% no-repeat;
+    animation: live-hands-breath 5s ease-in-out infinite;
+}
+@keyframes live-hands-breath {
+    0%, 100% { opacity: 0.45; }
+    50% { opacity: 1; }
+}
+.live-hands-bar {
+    position: relative;
+    flex: 0 0 auto;
+    display: flex;
+    justify-content: center;
+    padding: 8px 0 12px;
+}
+/* The text box that has the keyboard while the Agent screen is with them:
+   what their keys write goes into it and on to the Agent screen. Nobody sees it. */
+.live-hands-keys {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    outline: none;
+    resize: none;
+    overflow: hidden;
+    opacity: 0;
+    pointer-events: none;
+}
+/* push_screen's button, Windows' own (windows/controller/service.py) and the
+   Mac's (agent_screen/mac/done_bar.rs): white, a light grey under the mouse,
+   a thin grey ring, corners of 8, 40 high with 22 of room at each side of its
+   words, which are grey with the app's text shimmer (thinking_orb/shimmer.css).
+   All its lines lie in one place, so it is as wide as its longest line needs,
+   and one is on show: the next comes up from below while it leaves upward,
+   over 0.55 of the button's height, both fading. */
+.live-hands-done {
+    display: grid;
+    align-items: center;
+    justify-items: center;
+    box-sizing: border-box;
+    height: 40px;
+    margin: 0;
+    padding: 0 22px;
+    border: 1px solid #d0d0d0;
+    border-radius: 8px;
+    background: #fff;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.3;
+    white-space: nowrap;
+    overflow: hidden;
+    cursor: pointer;
+}
+.live-hands-done:hover:not(:disabled) { background: #f5f5f5; }
+.live-hands-done:disabled { cursor: default; }
+.live-hands-done:focus { outline: none; }
+.live-hands-line {
+    grid-area: 1 / 1;
+    visibility: hidden;
+}
+.live-hands-line.is-on, .live-hands-line.is-off { visibility: visible; }
+.live-hands-line.is-on { animation: live-hands-come 0.7s ease-in-out both; }
+.live-hands-line.is-off { animation: live-hands-go 0.7s ease-in-out both; }
+.live-hands-line.is-first { animation: none; }
+@keyframes live-hands-come {
+    from { transform: translateY(22px); opacity: 0; }
+    to { transform: none; opacity: 1; }
+}
+@keyframes live-hands-go {
+    from { transform: none; opacity: 1; }
+    to { transform: translateY(-22px); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .chat-turn.live.agent-screen-live.agent-screen-shot .live-dot { animation: none; }
+    .chat-turn.live.agent-screen-open > .agent-container:not(.show-reply) > .live-opened { animation: none; }
+    .strip-run > .live-done, .strip-run > .live-backs { animation: none; }
+    .live-hands-glow, .live-hands-line.is-on { animation: none; }
+    .live-hands-line.is-off { animation: none; visibility: hidden; }
+}

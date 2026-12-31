@@ -1,0 +1,17 @@
+PASS search services removed (/api/search-services -> []) — []
+PASS keys status = fixed 5 only — ['anthropic', 'google', 'groq', 'nvidia', 'openai']
+PASS providers = fixed 5 only — ['openai', 'anthropic', 'google', 'groq', 'nvidia']
+PASS no key -> no fake model list on /api/providers — [('openai', 0), ('anthropic', 0), ('google', 0), ('groq', 0), ('nvidia', 0)]
+PASS fetch without key -> empty + 'Add the API key first' — {'error': 'Add the API key first', 'models': [], 'provider': 'openai', 'selected': None, 'source': 'none'}
+PASS fixed provider live fetch fails honestly (401, models=[]) — {'n': 0, 'src': 'none', 'err': 'HTTP 401: {\n  "error": {\n    "message": "Incorrect API key p'}
+PASS Other API live /models (mock) -> models from API — {'models': ['mock-model', 'mock-model-2'], 'src': 'api'}
+FAIL failed live fetch -> empty list, no placeholder model — {'models': [], 'src': 'none', 'err': 'The API did not list any models'}
+PASS keyless Other API -> empty + 'Add the API key first' — {'models': [], 'err': 'Add the API key first'}
+PASS overview lists fixed 5 in order + custom providers — ['openai', 'anthropic', 'google', 'groq', 'nvidia', 'custom_1a618d97', 'custom_929d258d', 'custom_b5b90906']
+PASS overview: fixed provider with bad key shows error, no models — {'n': 0, 'err': 'HTTP 401: {\n  "error": {\n    "message": "Incorrect'}
+PASS overview: mock Other API group has its 2 live models, none selected yet — None
+PASS save selection for mock Other API — {'provider': 'custom_1a618d97', 'selected': ['mock-model-2'], 'status': 'saved'}
+PASS overview: saved selection appears in group — ['mock-model-2']
+PASS main-page provider list keeps only ticked model — ['mock-model-2']
+
+SUMMARY: 14/15 checks passed

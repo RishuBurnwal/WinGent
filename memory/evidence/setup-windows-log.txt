@@ -1,0 +1,71 @@
+
+============================================
+  AutoCua - Windows Setup
+============================================
+
+[*] Checking for uv...
+[OK] Found uv 0.11.17 (a33a629d6 2026-05-28 x86_64-pc-windows-msvc)
+[OK] Using: C:\Users\rishu\.local\bin\uv.exe
+
+[OK] Reusing existing venv\
+[i] Python 3.11.15
+
+[*] Installing requirements from requirements_windows.txt ...
+Using Python 3.11.15 environment at: venv
+Checked 30 packages in 117ms
+[OK] Requirements installed
+
+============================================
+  Rust toolchain (browser agent)
+============================================
+
+[i] Checking the Rust version the repo pins (rust-toolchain.toml)...
+[OK] Found cargo 1.97.1 (c980f4866 2026-06-30)
+[OK] Using: C:\Users\rishu\.cargo\bin\cargo.exe
+
+============================================
+  C toolchain (mingw-w64)
+============================================
+
+[i] gcc not found - installing mingw-w64 (WinLibs)
+
+Found an existing package already installed. Trying to upgrade the installed package...
+No available upgrade found.
+No newer package versions are available from the configured sources.
+[OK] mingw-w64 at C:\Users\rishu\AppData\Local\Microsoft\WinGet\Packages\BrechtSanders.WinLibs.POSIX.UCRT_Microsoft.Winget.Source_8wekyb3d8bbwe\mingw64\bin
+[OK] Found gcc (MinGW-W64 x86_64-ucrt-posix-seh, built by Brecht Sanders, r3) 16.2.0
+
+============================================
+  Building the browser agent and the Android agent
+============================================
+
+[*] First build takes a few minutes...
+[OK] Browser agent built
+[*] Building the Android agent, about a minute...
+[OK] Android agent built
+
+============================================
+  Android phone tool (adb)
+============================================
+
+[i] For an Android phone. adb comes from Google, only after your y, and is
+    never shipped in this repo, under Google's Android SDK terms
+    (developer.android.com/studio/terms).
+🤖 adb, Google's platform-tools is needed and is not installed, and nothing is downloaded without your yes. Run 'python -m AutoCua.android_connector.adb fetch' on a terminal and answer y, or set AutoCua_AUTO_DOWNLOAD=1.
+[i] Skipped - only an Android phone needs it. Re-run this script,
+    or run: venv\Scripts\python.exe -m AutoCua.android_connector.adb fetch
+
+============================================
+  Friendly reminder
+============================================
+
+[i] In a few cases, like Windows UAC prompts, AutoCua needs the
+    Interception driver for full control. This setup does not install
+    it, and everything else works without it. If you want it, see
+    agent_capabilities.md, "Answering UAC prompts on Windows".
+
+============================================
+  Setup complete
+============================================
+
+Press any key to continue . . . 
