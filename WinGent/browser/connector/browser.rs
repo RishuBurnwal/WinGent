@@ -1649,6 +1649,32 @@ pub(crate) fn find_chrome() -> SResult<PathBuf> {
         .ok_or_else(|| ScanErr::s("no browser found: install Google Chrome to use the browser agent"))
 }
 
+/// Microsoft Edge, when installed. Extension-mode runs prefer Edge so WinGent
+/// never starts, flags or quits the person's own Chrome.
+pub(crate) fn find_edge() -> Option<PathBuf> {
+    let mut candidates: Vec<PathBuf> = Vec::new();
+    if cfg!(windows) {
+        for root in ["ProgramFiles(x86)", "ProgramFiles", "LOCALAPPDATA"] {
+            if let Ok(r) = std::env::var(root) {
+                candidates.push(PathBuf::from(r).join("Microsoft/Edge/Application/msedge.exe"));
+            }
+        }
+    } else if cfg!(target_os = "macos") {
+        candidates.push(PathBuf::from("/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge"));
+    }
+    candidates.into_iter().find(|p| p.exists())
+        .or_else(|| which("microsoft-edge"))
+        .or_else(|| which("microsoft-edge-stable"))
+}
+
+/// Browser for extension-mode runs: Edge when installed (on WinGent's own
+/// profile, separate from the person's browsers), else the default Chromium.
+pub(crate) fn find_extension_browser() -> SResult<PathBuf> {
+    find_edge().or_else(|| find_chrome().ok()).ok_or_else(|| {
+        ScanErr::s("no browser found: install Microsoft Edge or Google Chrome to use the browser agent")
+    })
+}
+
 /// The user agent a headful run of this browser sends, for a headless run to
 /// send too.
 ///

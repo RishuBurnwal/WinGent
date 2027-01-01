@@ -1,0 +1,7 @@
+BROWSER_STATUS 200 {"ok": true, "engine": "Microsoft Edge", "engine_path": "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe", "extension_installed": true, "extension_connected": false, "extension_version": "0.4.0", "extension_id": "olpplbfbjlmdbgchkfedcnknkadjcici", "extension_path": "C:\\Users\\rishu\\.WinGent\\WinGentBridge", "profile_dir": "C:\\Users\\rishu\\Desktop\\AutoCua-main\\WinGent_data\\browser_profiles\\wingent-edge\\chrome", "local_address": "127.0.0.1:52932"}
+BROWSER_ID_OK True olpplbfbjlmdbgchkfedcnknkadjcici
+REMOTE_DIRECT_ON 200 ok= True enabled= True direct= True err= None
+REMOTE_DIRECT_OFF 200 ok= True enabled= False direct= False tailscale= False
+CUSTOM_SAVE_ROUTE 405
+CATALOG_CUSTOM_FUNCS []
+SVC_CUSTOM_ROUTE []

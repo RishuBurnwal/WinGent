@@ -945,9 +945,12 @@ impl AgentService {
                 Some(name) => Some(crate::browser::browser_profile_dir(py, Some(name))?),
                 None => None,
             };
-            let src = connector_dir.join("WinGentBridge");
+            let src = crate::browser::stage_bridge::default_src(py)?;
+            // Dedicated WinGent profile fallback when the person's normal Chrome
+            // cannot attach (WinGentBridge missing, disabled, or blocked by policy).
+            let fallback_user = crate::browser::browser_profile_dir(py, Some("wingent-edge")).ok();
             let bridge = py
-                .detach(move || crate::browser::bridge::open_on_chrome(&src, user_data))
+                .detach(move || crate::browser::bridge::open_on_chrome(&src, user_data, fallback_user))
                 .map_err(PyErr::from)?;
             let scanner = BrowserScanner::create(&connector_dir, 0, frontend_callback, None, single_tab);
             if let Ok(mut inner) = scanner.inner.lock() {

@@ -1,4 +1,4 @@
-//! The hand test for WinGentBridge: `sh WinGent/browser/connector/WinGentBridge/test.command`.
+//! The hand test for WinGentBridge: `sh extension/test.command`.
 //!
 //! Stages the extension (stage_bridge), writes its config.json (the port and the
 //! per-launch token of the bridge served below), restarts the owner's own Chrome
@@ -215,7 +215,7 @@ fn serve(listener: TcpListener, token: &str, origin: &str, mut iteration: usize)
     }
 }
 
-/// `sh WinGent/browser/connector/WinGentBridge/test.command` runs this from the repo
+/// `sh extension/test.command` runs this from the repo
 /// root: stage the extension, write its config.json, restart Chrome with it and
 /// serve the bridge until Ctrl-C. The owner's run passes nothing and gets his own
 /// Chrome (Default profile). Tests pass `profile` (a user data folder for a
@@ -227,7 +227,7 @@ pub fn bridge_test(py: Python<'_>, chrome_args: Option<Vec<String>>, profile: Op
     replace_previous()?;
     // A run as far as the lock goes: the app's idle line steps aside while this serves.
     let _run = bridge::hold_run_lock();
-    let src = crate::browser::connector_dir(py)?.join("WinGentBridge");
+    let src = stage_bridge::default_src(py)?;
     let dest = stage_bridge::default_dest();
     let staged = stage_bridge::stage(&src, &dest).map_err(|e| {
         crate::browser::ScannerError::new_err(format!("could not stage WinGentBridge into {}: {e}", dest.display()))

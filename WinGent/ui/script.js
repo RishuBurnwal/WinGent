@@ -412,17 +412,19 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Fetch providers and populate the dropdowns.
     const loadData = () => {
-        fetch('/api/providers')
+        return fetch('/api/providers')
             .then(response => response.json())
             .then(providers => {
                 providersData = Array.isArray(providers) ? providers : [];
                 populateProviderSelect();
+                refreshChatDropdown();
                 restoreSelection();   // auto-load the last provider/model on launch
             })
             .catch(err => {
                 console.error('Failed to load providers:', err);
                 providersData = [];
                 populateProviderSelect();
+                refreshChatDropdown();
                 restoreSelection();
             });
     };
@@ -668,7 +670,7 @@ document.addEventListener('DOMContentLoaded', () => {
             models.className = 'custom-provider-edit custom-provider-models';
             models.textContent = 'Models';
             models.title = 'Pick or manage models for ' + p.name;
-            models.addEventListener('click', () => openFetchModelsWindow(p.id, p.name, true));
+            models.addEventListener('click', () => openFetchModelsWindow(p.id, p.name));
             const edit = document.createElement('button');
             edit.type = 'button';
             edit.className = 'custom-provider-edit';
@@ -1017,6 +1019,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Helper: reset to menu view when closing
     const resetSettingsToMenu = () => {
+        stopTelegramStatusPolling();
         settingsOverlay.classList.remove('active');
         document.body.classList.remove('settings-open');  // restores the chat text box
         // Reset to menu after transition completes
@@ -1062,6 +1065,7 @@ document.addEventListener('DOMContentLoaded', () => {
             loadSettingsExtras();
             settingsOverlay.classList.add('active');
             document.body.classList.add('settings-open');  // hides the chat text box
+            if (telegramPaneIsActive()) startTelegramStatusPolling(); else stopTelegramStatusPolling();
         });
 
         // (No ✕ close button — the footer Cancel closes the panel.)
@@ -1132,7 +1136,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     // user can tick the live models that show on the main page.
                     if (firstLlm) {
                         const knownP = providersData.find(p => p.id === firstLlm);
-                        openFetchModelsWindow(firstLlm, knownP ? knownP.name : firstLlm, false);
+                        openFetchModelsWindow(firstLlm, knownP ? knownP.name : firstLlm);
                         if (window.showToast) window.showToast('API key saved — tick the models to show on the main page');
                         return;
                     }
@@ -1172,21 +1176,64 @@ document.addEventListener('DOMContentLoaded', () => {
             });
         }
 
-        // Remote Connection — guided Telegram pairing
+        // Remote Connection — guided Telegram pairing + truthful health
         const remoteSetup = document.getElementById('remoteSetup');
         const remoteToggleBtn = document.getElementById('remoteToggleBtn');
         const remoteInstructions = document.getElementById('remoteInstructions');
         const telegramPromptOverlay = document.getElementById('telegramPromptOverlay');
         const telegramPromptOk = document.getElementById('telegramPromptOk');
-        let telegramConnected = false;
+        const remoteStatusDot = document.getElementById('remoteStatusDot');
+        const remoteStatusText = document.getElementById('remoteStatusText');
+        const remoteBotUsername = document.getElementById('remoteBotUsername');
+        const remoteHealthState = document.getElementById('remoteHealthState');
+        const remotePairedState = document.getElementById('remotePairedState');
+        const remoteLastError = document.getElementById('remoteLastError');
+        const remoteReconnectBtn = document.getElementById('remoteReconnectBtn');
+        let telegramConnected = false;       // token configured (compat 'connected')
+        let telegramHasToken = false;
+        let telegramState = 'stopped';
+        let telegramReconnectPending = false;
+        let telegramStatusTimer = null;
+        let telegramStatusInFlight = false;
 
         // One button that transforms: "Connect" when not paired, "Disconnect"
-        // (red) when paired.
+        // (red) when paired/configured.
         function updateRemoteToggle() {
             if (!remoteToggleBtn) return;
             remoteToggleBtn.disabled = false;
             remoteToggleBtn.textContent = telegramConnected ? 'Disconnect' : 'Connect';
             remoteToggleBtn.classList.toggle('disconnect', telegramConnected);
+        }
+
+        function updateRemoteHealth(data) {
+            const connected = !!(data && data.connected);
+            const token = !!(data && (data.configured !== undefined ? data.configured : data.connected));
+            const state = (data && data.state) ? String(data.state) : (connected ? 'stopped' : 'stopped');
+            const paired = !!(data && data.paired);
+            const healthy = !!(data && data.healthy);
+            const username = data && data.bot_username ? String(data.bot_username) : '';
+            const lastError = data && data.last_error ? String(data.last_error) : '';
+            if (remoteStatusDot) {
+                remoteStatusDot.classList.toggle('connected', healthy);
+                remoteStatusDot.classList.toggle('waiting', connected && !healthy && state !== 'stopped' && state !== 'error');
+            }
+            if (remoteStatusText) {
+                if (!connected) remoteStatusText.textContent = 'Not connected';
+                else if (healthy) remoteStatusText.textContent = 'Connected — polling';
+                else if (state === 'starting') remoteStatusText.textContent = 'Starting…';
+                else if (state === 'stopping') remoteStatusText.textContent = 'Stopping…';
+                else if (state === 'error') remoteStatusText.textContent = 'Connection error';
+                else remoteStatusText.textContent = 'Configured — not polling';
+            }
+            if (remoteBotUsername) remoteBotUsername.textContent = username ? ('@' + username) : '—';
+            if (remoteHealthState) remoteHealthState.textContent = state + (healthy ? ' (healthy)' : '');
+            if (remotePairedState) remotePairedState.textContent = connected ? (paired ? 'Paired' : 'Not paired — send the code') : '—';
+            if (remoteLastError) remoteLastError.textContent = lastError || '—';
+            if (remoteReconnectBtn) {
+                const busyState = state === 'starting' || state === 'stopping';
+                remoteReconnectBtn.disabled = !token || telegramReconnectPending || busyState;
+                remoteReconnectBtn.textContent = telegramReconnectPending ? 'Reconnecting…' : 'Reconnect';
+            }
         }
 
         // Connected but not paired yet: the code to send the bot (the Connect
@@ -1217,13 +1264,84 @@ document.addEventListener('DOMContentLoaded', () => {
             }, 3000);
         }
 
+        function telegramPaneIsActive() {
+            if (!settingsOverlay || !settingsOverlay.classList.contains('active')) return false;
+            const pane = document.querySelector('.settings-pane[data-pane="telegram"]');
+            return !!(pane && pane.classList.contains('active'));
+        }
+
+        function applyRemoteStatus(data) {
+            telegramConnected = !!(data && data.connected);
+            telegramHasToken = !!(data && (data.configured !== undefined ? data.configured : data.connected));
+            telegramState = (data && data.state) ? String(data.state) : 'stopped';
+            updateRemoteToggle();
+            updateRemoteHealth(data);
+            showPairCode(data);
+        }
+
+        function applyRemoteStatusError() {
+            telegramConnected = false;
+            telegramHasToken = false;
+            telegramState = 'stopped';
+            updateRemoteToggle();
+            updateRemoteHealth({ connected: false, state: 'stopped', paired: false, healthy: false });
+            showPairCode(null);
+        }
+
         function loadRemoteStatus() {
             if (remoteSetup) remoteSetup.style.display = 'flex';
             if (remoteInstructions) remoteInstructions.style.display = 'none';
+            if (telegramStatusInFlight) return;
+            telegramStatusInFlight = true;
             fetch('/api/telegram/status')
                 .then(res => res.json())
-                .then(data => { telegramConnected = !!data.connected; updateRemoteToggle(); showPairCode(data); })
-                .catch(() => { telegramConnected = false; updateRemoteToggle(); showPairCode(null); });
+                .then(data => applyRemoteStatus(data))
+                .catch(() => applyRemoteStatusError())
+                .finally(() => { telegramStatusInFlight = false; });
+        }
+
+        function stopTelegramStatusPolling() {
+            if (telegramStatusTimer) {
+                clearTimeout(telegramStatusTimer);
+                telegramStatusTimer = null;
+            }
+        }
+
+        function startTelegramStatusPolling() {
+            stopTelegramStatusPolling();
+            const tick = () => {
+                telegramStatusTimer = null;
+                if (!telegramPaneIsActive()) return;
+                loadRemoteStatus();
+                if (telegramPaneIsActive()) {
+                    telegramStatusTimer = setTimeout(tick, 3000);
+                }
+            };
+            if (telegramPaneIsActive()) {
+                loadRemoteStatus();
+                telegramStatusTimer = setTimeout(tick, 3000);
+            }
+        }
+
+        if (remoteReconnectBtn) {
+            remoteReconnectBtn.addEventListener('click', () => {
+                if (!telegramHasToken || telegramReconnectPending) return;
+                telegramReconnectPending = true;
+                updateRemoteHealth({ connected: telegramConnected, configured: telegramHasToken, state: 'starting', paired: false, healthy: false });
+                if (remoteStatusText) remoteStatusText.textContent = 'Reconnecting…';
+                fetch('/api/telegram/reconnect', { method: 'POST' })
+                    .then(res => res.json().catch(() => ({})))
+                    .then(data => {
+                        if (data && data.status === 'error' && remoteStatusText) {
+                            remoteStatusText.textContent = data.error || 'Reconnect failed';
+                        }
+                    })
+                    .catch(() => {})
+                    .finally(() => {
+                        telegramReconnectPending = false;
+                        loadRemoteStatus();
+                    });
+            });
         }
 
         // 3-2-1 countdown shown in the "WinGent helper" popup while the helper
@@ -1272,14 +1390,17 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         if (remoteToggleBtn) {
+            let remoteToggleBusy = false;
             remoteToggleBtn.addEventListener('click', () => {
+                if (remoteToggleBusy) return;
+                remoteToggleBusy = true;
                 if (telegramConnected) {
-                    // Acts as Disconnect — remove the token.
+                    // Acts as Disconnect — remove the token and stop the bot.
                     remoteToggleBtn.disabled = true;
                     fetch('/api/telegram/disconnect', { method: 'POST' })
                         .then(() => loadRemoteStatus())
                         .catch(() => {})
-                        .finally(() => { remoteToggleBtn.disabled = false; });
+                        .finally(() => { remoteToggleBusy = false; remoteToggleBtn.disabled = false; });
                 } else {
                     // Acts as Connect — start the pairing flow.
                     remoteToggleBtn.disabled = true;
@@ -1288,8 +1409,10 @@ document.addEventListener('DOMContentLoaded', () => {
                     fetch('/api/telegram/connect', { method: 'POST' })
                         .catch(() => {})
                         .finally(() => {
+                            remoteToggleBusy = false;
                             remoteToggleBtn.disabled = false;
                             if (remoteInstructions) remoteInstructions.style.display = 'block';
+                            loadRemoteStatus();
                         });
                 }
             });
@@ -2603,6 +2726,8 @@ document.addEventListener('DOMContentLoaded', () => {
         if (pane === 'rag') loadRagSettings();
         if (pane === 'mcp') loadMcpStatus();
         if (pane === 'remote') loadRemoteControlStatus();
+        if (pane === 'browser') loadBrowserStatus();
+        if (pane === 'telegram') startTelegramStatusPolling(); else stopTelegramStatusPolling();
         if (pane === 'ai-agents') refreshProviderModelPills();
     }
     document.querySelectorAll('.settings-nav-item').forEach(btn => {
@@ -2612,72 +2737,16 @@ document.addEventListener('DOMContentLoaded', () => {
     // ---- model pick list helpers (AI Agents + Other API form) ----
     function updateTickAll(tickBtn, listEl) {
         if (!tickBtn || !listEl) return;
-        const boxes = Array.from(listEl.querySelectorAll('input[type="checkbox"]'));
+        const boxes = Array.from(listEl.querySelectorAll('input[type="checkbox"]')).filter(b => {
+            const row = b.closest('.model-pick-row');
+            return !(row && row.hidden);
+        });
         const checked = boxes.filter(b => b.checked).length;
         tickBtn.setAttribute('aria-checked', boxes.length > 0 && checked === boxes.length ? 'true' : 'false');
         tickBtn.classList.toggle('indeterminate', checked > 0 && checked < boxes.length);
     }
-    function inlineModelEditor(row, provider, id, display, refresh, isEdit) {
-        if (!provider || row.querySelector('.model-inline-editor')) return;
-        const editor = document.createElement('span');
-        editor.className = 'model-inline-editor';
-        let idInput = null;
-        if (isEdit) {
-            idInput = document.createElement('input');
-            idInput.type = 'text';
-            idInput.className = 'model-inline-input';
-            idInput.value = id;
-            idInput.placeholder = 'Model ID';
-            idInput.setAttribute('aria-label', 'Model ID');
-        }
-        const nameInput = document.createElement('input');
-        nameInput.type = 'text';
-        nameInput.className = 'model-inline-input';
-        nameInput.value = display && display !== id ? display : id;
-        nameInput.placeholder = 'Display name';
-        nameInput.setAttribute('aria-label', 'Model display name');
-        const save = document.createElement('button');
-        save.type = 'button'; save.className = 'settings-action-btn mini'; save.textContent = 'Save';
-        const cancel = document.createElement('button');
-        cancel.type = 'button'; cancel.className = 'settings-action-btn mini'; cancel.textContent = 'Cancel';
-        const nameEl = row.querySelector('.model-pick-name');
-        const actions = row.querySelector('.model-row-actions');
-        const close = () => {
-            editor.remove();
-            if (nameEl) nameEl.style.display = '';
-            if (actions) actions.style.display = '';
-        };
-        save.addEventListener('click', async () => {
-            const newId = idInput ? idInput.value.trim() : id;
-            const newName = nameInput.value.trim() || newId;
-            if (!newId) { if (window.showToast) window.showToast('Model ID is required'); return; }
-            if (/\s/.test(newId)) { if (window.showToast) window.showToast('Model ID cannot contain spaces'); return; }
-            try {
-                const url = isEdit ? '/api/models/custom/save' : '/api/models/custom/rename';
-                const body = isEdit
-                    ? { provider: provider, old_id: id, id: newId, display_name: newName }
-                    : { provider: provider, id: id, display_name: newName };
-                const res = await fetch(url, {
-                    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
-                });
-                const d = await res.json();
-                if (!res.ok || d.error) { if (window.showToast) window.showToast(d.error || 'Save failed'); return; }
-                if (window.showToast) window.showToast((isEdit ? 'Model updated: ' : 'Model renamed: ') + newId);
-                if (typeof refresh === 'function') await refresh();
-            } catch (e) { if (window.showToast) window.showToast('Save failed'); }
-        });
-        cancel.addEventListener('click', close);
-        if (isEdit) editor.appendChild(idInput);
-        editor.append(nameInput, save, cancel);
-        if (nameEl) nameEl.style.display = 'none';
-        if (actions) actions.style.display = 'none';
-        row.insertBefore(editor, actions || null);
-        (isEdit ? idInput : nameInput).focus();
-    }
-
-    function renderPickList(listEl, models, selectedIds, emptyText, opts) {
+    function renderPickList(listEl, models, selectedIds, emptyText) {
         if (!listEl) return;
-        opts = opts || {};
         listEl.innerHTML = '';
         if (!models || !models.length) {
             const empty = document.createElement('div');
@@ -2687,14 +2756,10 @@ document.addEventListener('DOMContentLoaded', () => {
             return;
         }
         const selSet = selectedIds ? new Set(selectedIds) : null;
-        const provider = opts.provider || null;
-        const refresh = async () => { if (typeof opts.onChange === 'function') await opts.onChange(); };
         models.forEach(m => {
             const id = typeof m === 'string' ? m : m.id;
-            const display = (typeof m === 'object' && m.display_name) ? m.display_name : id;
-            const isCustom = typeof m === 'object' && !!m.custom;
             const row = document.createElement('div');
-            row.className = 'model-pick-row' + (isCustom ? ' model-pick-custom' : '');
+            row.className = 'model-pick-row';
             row.dataset.modelId = id;
             const label = document.createElement('label');
             label.className = 'model-pick-label';
@@ -2704,43 +2769,10 @@ document.addEventListener('DOMContentLoaded', () => {
             box.checked = selSet ? selSet.has(id) : true;
             const textEl = document.createElement('span');
             textEl.className = 'model-pick-name';
-            textEl.textContent = (display !== id) ? (display + ' (' + id + ')') : id;
+            textEl.textContent = id;
             textEl.title = id;
             label.append(box, textEl);
             row.appendChild(label);
-            if (isCustom) {
-                const badge = document.createElement('span');
-                badge.className = 'model-custom-badge';
-                badge.textContent = 'Custom';
-                const actions = document.createElement('span');
-                actions.className = 'model-row-actions';
-                const edit = document.createElement('button');
-                edit.type = 'button'; edit.className = 'model-row-btn'; edit.textContent = 'Edit';
-                edit.title = 'Edit this custom model ID and name';
-                edit.addEventListener('click', () => inlineModelEditor(row, provider, id, display, refresh, true));
-                const rename = document.createElement('button');
-                rename.type = 'button'; rename.className = 'model-row-btn'; rename.textContent = 'Rename';
-                rename.title = 'Rename this custom model display name';
-                rename.addEventListener('click', () => inlineModelEditor(row, provider, id, display, refresh, false));
-                const del = document.createElement('button');
-                del.type = 'button'; del.className = 'model-row-btn danger'; del.textContent = 'Delete';
-                del.title = 'Delete this custom model';
-                del.addEventListener('click', async () => {
-                    if (!provider) return;
-                    try {
-                        const res = await fetch('/api/models/custom/delete', {
-                            method: 'POST', headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ provider: provider, id: id }),
-                        });
-                        const d = await res.json();
-                        if (!res.ok || d.error) { if (window.showToast) window.showToast(d.error || 'Delete failed'); return; }
-                        if (window.showToast) window.showToast('Model removed: ' + id);
-                        await refresh();
-                    } catch (e) { if (window.showToast) window.showToast('Delete failed'); }
-                });
-                actions.append(edit, rename, del);
-                row.append(badge, actions);
-            }
             listEl.appendChild(row);
         });
     }
@@ -2752,7 +2784,45 @@ document.addEventListener('DOMContentLoaded', () => {
     let fetchPopupProvider = null;
     let fetchPopupModels = [];
     let fetchPopupSelected = null;
-    let fetchPopupIsCustom = false;
+    let fetchPopupQuery = '';
+
+    // Hide model rows that do not match the search text. Rows stay in the DOM so
+    // ticked boxes (also of hidden rows) are kept when the selection is saved.
+    function applyFetchPopupSearch() {
+        const list = getEl('fetchModelsList');
+        const tick = getEl('fetchModelsTickAll');
+        if (!list) return;
+        const q = fetchPopupQuery.trim().toLowerCase();
+        const rows = Array.from(list.querySelectorAll('.model-pick-row'));
+        let shown = 0;
+        rows.forEach(r => {
+            const match = !q || (r.dataset.modelId || '').toLowerCase().includes(q);
+            r.hidden = !match;
+            if (match) shown++;
+        });
+        const oldEmpty = list.querySelector('.model-search-empty');
+        if (oldEmpty) oldEmpty.remove();
+        if (rows.length && q && !shown) {
+            const none = document.createElement('div');
+            none.className = 'model-search-empty';
+            none.textContent = 'No model matches “' + fetchPopupQuery.trim() + '”';
+            list.appendChild(none);
+        }
+        const count = getEl('fetchModelsSearchCount');
+        if (count) count.textContent = rows.length ? (shown + ' of ' + rows.length + ' shown') : '';
+        const clearBtn = getEl('fetchModelsSearchClear');
+        if (clearBtn) clearBtn.style.display = fetchPopupQuery ? '' : 'none';
+        updateTickAll(tick, list);
+    }
+    function resetFetchPopupSearch() {
+        fetchPopupQuery = '';
+        const input = getEl('fetchModelsSearch');
+        if (input) input.value = '';
+        const count = getEl('fetchModelsSearchCount');
+        if (count) count.textContent = '';
+        const clearBtn = getEl('fetchModelsSearchClear');
+        if (clearBtn) clearBtn.style.display = 'none';
+    }
 
     function updateFetchPopupStatus(text, isError) {
         const status = getEl('fetchModelsStatus');
@@ -2763,52 +2833,30 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function renderFetchPopup() {
         const list = getEl('fetchModelsList');
-        renderPickList(list, fetchPopupModels, fetchPopupSelected, 'No models found', {
-            provider: fetchPopupProvider,
-            onChange: () => reloadFetchPopupModels(),
-        });
-        updateTickAll(getEl('fetchModelsTickAll'), list);
-    }
-
-    async function reloadFetchPopupModels() {
-        const pid = fetchPopupProvider;
-        if (!pid) return;
-        try {
-            const res = await fetch('/api/models?provider=' + encodeURIComponent(pid));
-            const data = await res.json();
-            if (fetchPopupProvider !== pid) return;
-            fetchPopupModels = Array.isArray(data.models) ? data.models : [];
-            fetchPopupSelected = Array.isArray(data.selected) ? data.selected : fetchPopupSelected;
-            renderFetchPopup();
-            if (data.source === 'api') updateFetchPopupStatus(fetchPopupModels.length + ' model(s) from the API — tick the ones to use');
-            else if (data.source === 'custom') updateFetchPopupStatus(fetchPopupModels.length + ' custom model(s) — live API list unavailable');
-            else updateFetchPopupStatus('No models fetched — ' + shortErr(data.error || 'the API did not answer'), true);
-        } catch (e) { updateFetchPopupStatus('Failed to fetch models', true); }
+        renderPickList(list, fetchPopupModels, fetchPopupSelected, 'No models found');
+        applyFetchPopupSearch();
     }
 
     function closeFetchModelsWindow() {
         const ov = getEl('fetchModelsOverlay');
         if (ov) ov.classList.remove('active');
         fetchPopupProvider = null;
+        resetFetchPopupSearch();
     }
 
-    async function openFetchModelsWindow(provider, name, isCustom) {
+    async function openFetchModelsWindow(provider, name) {
         const ov = getEl('fetchModelsOverlay');
         if (!ov) return;
         fetchPopupProvider = provider;
-        fetchPopupIsCustom = !!isCustom;
         fetchPopupModels = [];
         fetchPopupSelected = null;
         const nameEl = getEl('fetchModelsProviderName');
         if (nameEl) nameEl.textContent = ' ' + (name || provider);
         const scopeEl = getEl('fetchModelsScope');
-        if (scopeEl) scopeEl.textContent = isCustom
-            ? ('Other API · provider: ' + provider)
-            : ('API Key · provider: ' + provider);
-        const idInput = getEl('fetchCustomModelId');
-        const nameInput = getEl('fetchCustomModelName');
-        if (idInput) idInput.value = '';
-        if (nameInput) nameInput.value = '';
+        if (scopeEl) scopeEl.textContent =
+            (customProvidersData.some(p => p.id === provider) ? 'Other API' : 'API Key') +
+            ' · provider: ' + provider;
+        resetFetchPopupSearch();
         renderFetchPopup();
         updateFetchPopupStatus('Fetching live models from the API…');
         ov.classList.add('active');
@@ -2820,7 +2868,6 @@ document.addEventListener('DOMContentLoaded', () => {
             fetchPopupSelected = Array.isArray(data.selected) ? data.selected : null;
             renderFetchPopup();
             if (data.source === 'api') updateFetchPopupStatus(fetchPopupModels.length + ' model(s) fetched live from the API — tick the ones to use');
-            else if (data.source === 'custom') updateFetchPopupStatus(fetchPopupModels.length + ' custom model(s) — live API list unavailable');
             else updateFetchPopupStatus('No models fetched — ' + shortErr(data.error || 'the API did not answer'), true);
         } catch (e) {
             if (fetchPopupProvider === provider) {
@@ -2840,11 +2887,24 @@ document.addEventListener('DOMContentLoaded', () => {
     if (fetchModelsList) fetchModelsList.addEventListener('change', () => updateTickAll(getEl('fetchModelsTickAll'), fetchModelsList));
     const fetchModelsTickAll = getEl('fetchModelsTickAll');
     if (fetchModelsTickAll) fetchModelsTickAll.addEventListener('click', () => {
-        const boxes = Array.from(fetchModelsList ? fetchModelsList.querySelectorAll('input[type="checkbox"]') : []);
+        const boxes = Array.from(fetchModelsList ? fetchModelsList.querySelectorAll('.model-pick-row:not([hidden]) input[type="checkbox"]') : []);
         if (!boxes.length) return;
         const allChecked = boxes.every(b => b.checked);
         boxes.forEach(b => { b.checked = !allChecked; });
         updateTickAll(fetchModelsTickAll, fetchModelsList);
+    });
+    const fetchModelsSearch = getEl('fetchModelsSearch');
+    if (fetchModelsSearch) {
+        fetchModelsSearch.addEventListener('input', () => {
+            fetchPopupQuery = fetchModelsSearch.value || '';
+            applyFetchPopupSearch();
+        });
+    }
+    const fetchModelsSearchClear = getEl('fetchModelsSearchClear');
+    if (fetchModelsSearchClear) fetchModelsSearchClear.addEventListener('click', () => {
+        resetFetchPopupSearch();
+        applyFetchPopupSearch();
+        if (fetchModelsSearch) fetchModelsSearch.focus();
     });
     const fetchModelsSaveBtn = getEl('fetchModelsSaveBtn');
     if (fetchModelsSaveBtn) fetchModelsSaveBtn.addEventListener('click', async () => {
@@ -2863,32 +2923,11 @@ document.addEventListener('DOMContentLoaded', () => {
                 ? (ids.length + ' model(s) saved — only these show on the main page')
                 : 'Selection cleared — all models show on the main page');
             if (window.showToast) window.showToast(ids.length ? (ids.length + ' model(s) saved') : 'Selection cleared');
-            loadData();
-            refreshProviderModelPills();
+            await loadData();
+            await refreshProviderModelPills();
+            renderFetchPopup();
         } catch (e) { updateFetchPopupStatus('Failed to save selection', true); }
     });
-    const fetchCustomModelAddBtn = getEl('fetchCustomModelAddBtn');
-    if (fetchCustomModelAddBtn) fetchCustomModelAddBtn.addEventListener('click', async () => {
-        if (!fetchPopupProvider) return;
-        const idInput = getEl('fetchCustomModelId');
-        const nameInput = getEl('fetchCustomModelName');
-        const mid = (idInput && idInput.value || '').trim();
-        const nm = (nameInput && nameInput.value || '').trim();
-        if (!mid) { updateFetchPopupStatus('Enter a model ID to add', true); return; }
-        try {
-            const res = await fetch('/api/models/custom/save', {
-                method: 'POST', headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ provider: fetchPopupProvider, id: mid, display_name: nm || mid }),
-            });
-            const d = await res.json();
-            if (!res.ok || d.error) { updateFetchPopupStatus(d.error || 'Failed to add model', true); return; }
-            if (idInput) idInput.value = '';
-            if (nameInput) nameInput.value = '';
-            await reloadFetchPopupModels();
-            updateFetchPopupStatus('Custom model added: ' + mid);
-        } catch (e) { updateFetchPopupStatus('Failed to add model', true); }
-    });
-
     // ---- Other API form: fetch + tick models ----
     let customFormModels = [];
     let customFormSelected = null;
@@ -2903,45 +2942,9 @@ document.addEventListener('DOMContentLoaded', () => {
     function renderCustomFormModels() {
         const listEl = getEl('customApiModelList');
         const tick = getEl('customModelSelectAll');
-        renderPickList(listEl, customFormModels, customFormSelected, 'No models loaded yet — click Fetch models', {
-            provider: editingCustomId,
-            onChange: () => reloadCustomFormModels(),
-        });
+        renderPickList(listEl, customFormModels, customFormSelected, 'No models loaded yet — click Fetch models');
         updateTickAll(tick, listEl);
     }
-    async function reloadCustomFormModels() {
-        if (!editingCustomId) return;
-        try {
-            const d = await (await fetch('/api/models?provider=' + encodeURIComponent(editingCustomId))).json();
-            customFormModels = Array.isArray(d.models) ? d.models : [];
-            customFormSelected = Array.isArray(d.selected) ? d.selected : customFormSelected;
-            renderCustomFormModels();
-        } catch (e) { /* ignore */ }
-    }
-    const customCustomModelAddBtn = getEl('customCustomModelAddBtn');
-    if (customCustomModelAddBtn) customCustomModelAddBtn.addEventListener('click', async () => {
-        if (!editingCustomId) {
-            updateCustomModelsNote('Save this Other API first, then add custom models to it', true);
-            return;
-        }
-        const idInput = getEl('customCustomModelId');
-        const nameInput = getEl('customCustomModelName');
-        const mid = (idInput && idInput.value || '').trim();
-        const nm = (nameInput && nameInput.value || '').trim();
-        if (!mid) { updateCustomModelsNote('Enter a model ID to add', true); return; }
-        try {
-            const res = await fetch('/api/models/custom/save', {
-                method: 'POST', headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ provider: editingCustomId, id: mid, display_name: nm || mid }),
-            });
-            const d = await res.json();
-            if (!res.ok || d.error) { updateCustomModelsNote(d.error || 'Failed to add model', true); return; }
-            if (idInput) idInput.value = '';
-            if (nameInput) nameInput.value = '';
-            await reloadCustomFormModels();
-            updateCustomModelsNote('Custom model added: ' + mid);
-        } catch (e) { updateCustomModelsNote('Failed to add model', true); }
-    });
     if (customApiName) customApiName.addEventListener('input', updateCustomModelsProviderName);
     function updateCustomModelsNote(text, isError) {
         const note = getEl('customApiModelsNote');
@@ -3472,16 +3475,6 @@ document.addEventListener('DOMContentLoaded', () => {
         remoteStatusData = s || {};
         const d = remoteStatusData.direct || {};
         const t = remoteStatusData.tailscale || {};
-        const hostOn = !!remoteStatusData.enabled;
-        const hostToggle = getEl('remoteHostToggle');
-        if (hostToggle) hostToggle.setAttribute('aria-checked', hostOn ? 'true' : 'false');
-        const hostStatus = getEl('remoteHostStatus');
-        if (hostStatus) hostStatus.textContent = hostOn
-            ? (remoteStatusData.running
-                ? 'Remote Host is running · Direct: ' + (d.running ? 'active on :' + d.port : 'off') + ' · Tailscale: ' + (t.serve_enabled ? 'active' : 'off')
-                : 'Enabled — starting listeners…')
-            : 'Off — turn on to let remote browsers connect.';
-
         const directToggle = getEl('remoteDirectToggle');
         if (directToggle) directToggle.setAttribute('aria-checked', d.enabled ? 'true' : 'false');
         const directStatus = getEl('remoteDirectStatus');
@@ -3586,8 +3579,6 @@ document.addEventListener('DOMContentLoaded', () => {
     const pairingDenyBtn = getEl('pairingDenyBtn'); if (pairingDenyBtn) pairingDenyBtn.addEventListener('click', () => decideRemotePairing('deny'));
     const pairingOnceBtn = getEl('pairingOnceBtn'); if (pairingOnceBtn) pairingOnceBtn.addEventListener('click', () => decideRemotePairing('once'));
     const pairingTrustBtn = getEl('pairingTrustBtn'); if (pairingTrustBtn) pairingTrustBtn.addEventListener('click', () => decideRemotePairing('trust'));
-    const remoteHostToggle = getEl('remoteHostToggle');
-    if (remoteHostToggle) remoteHostToggle.addEventListener('click', () => remoteAction('/api/remote/host', { enabled: !(remoteStatusData && remoteStatusData.enabled) }, null));
     const remoteTailscaleToggle = getEl('remoteTailscaleToggle');
     if (remoteTailscaleToggle) remoteTailscaleToggle.addEventListener('click', () => remoteAction('/api/remote/tailscale', { enabled: !(remoteStatusData && remoteStatusData.tailscale && remoteStatusData.tailscale.serve_enabled) }, null));
     const remoteDirectToggle = getEl('remoteDirectToggle');
@@ -3611,6 +3602,57 @@ document.addEventListener('DOMContentLoaded', () => {
     if (remoteRefreshStatusBtn) remoteRefreshStatusBtn.addEventListener('click', () => loadRemoteControlStatus());
     const remoteOpenViewerBtn = getEl('remoteOpenViewerBtn');
     if (remoteOpenViewerBtn) remoteOpenViewerBtn.addEventListener('click', () => remoteAction('/api/remote/open-viewer', {}, 'Opening remote viewer'));
+    // ---- Settings -> Browser: extension status + connect steps ----
+    function setBrowserText(id, text) { const el = getEl(id); if (el) el.textContent = text || '—'; }
+    function renderBrowserStatus(s) {
+        s = s || {};
+        const connected = !!s.extension_connected;
+        const staged = !!s.extension_staged;
+        const dot = getEl('browserStatusDot');
+        if (dot) { dot.classList.toggle('connected', connected); dot.classList.toggle('waiting', !connected); }
+        let msg;
+        if (s.ok === false && s.error) msg = s.error;
+        else if (connected) msg = 'Connected — the extension is talking to WinGent.';
+        else if (staged) msg = 'Extension files ready — waiting for the extension to connect.';
+        else msg = 'Extension files not staged yet — click “Pair again”.';
+        setBrowserText('browserExtStatus', msg);
+        setBrowserText('browserLocalAddress', connected && s.local_address ? 'Local address: ' + s.local_address : 'Local address: — (not connected)');
+        setBrowserText('browserEngineValue', connected && s.engine ? (s.engine + (s.engine_path ? ' · ' + s.engine_path : '')) : 'Not connected');
+        setBrowserText('browserExtensionPath', s.extension_path || '—');
+        setBrowserText('browserExtensionId', s.extension_id_verified ? s.extension_id + ' (verified)' : '— (not verified)');
+        setBrowserText('browserExtensionVersion', connected && s.extension_version ? s.extension_version : '—');
+        setBrowserText('browserExtensionState', connected ? (s.extension_id_verified ? 'Connected and verified' : 'Connected (details not reported)') : staged ? 'Files staged — browser not connected' : 'Not staged yet');
+    }
+    async function loadBrowserStatus() {
+        try {
+            const res = await fetch('/api/browser/status');
+            renderBrowserStatus(await res.json());
+        } catch (e) { setBrowserText('browserExtStatus', 'Could not read browser status.'); }
+    }
+    const browserPairBtn = getEl('browserPairBtn');
+    if (browserPairBtn) browserPairBtn.addEventListener('click', async () => {
+        if (window.showToast) window.showToast('Re-pairing browser extension…');
+        try {
+            const res = await fetch('/api/browser/pair', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+            const data = await res.json();
+            renderBrowserStatus(data);
+            if (window.showToast) window.showToast(data.ok === false ? (data.error || 'Pair failed') : 'Extension line refreshed');
+            setTimeout(loadBrowserStatus, 1200);
+        } catch (e) { if (window.showToast) window.showToast('Could not pair again'); }
+    });
+    const browserOpenFolderBtn = getEl('browserOpenFolderBtn');
+    if (browserOpenFolderBtn) browserOpenFolderBtn.addEventListener('click', async () => {
+        try {
+            const res = await fetch('/api/browser/open-folder', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+            const data = await res.json();
+            if (data.ok === false && window.showToast) window.showToast(data.error || 'Could not open the extension folder');
+        } catch (e) { if (window.showToast) window.showToast('Could not open the extension folder'); }
+    });
+    loadBrowserStatus();
+    setInterval(() => {
+        const pane = getEl('settingsBrowserView');
+        if (pane && pane.classList.contains('active')) loadBrowserStatus();
+    }, 2000);
     startRemotePairingPoll();
     loadRemoteControlStatus();
     loadMcpStatus();

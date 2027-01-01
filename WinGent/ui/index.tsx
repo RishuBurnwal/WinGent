@@ -164,11 +164,6 @@ function OtherApiForm() {
                         <button type="button" className="model-tick-all" id="customModelSelectAll" role="checkbox" aria-checked="true" title="Select all / unselect all">✓</button>
                         <span className="model-pick-status" id="customApiModelsNote">Fetch models from the API's /models list, then tick the ones to use.</span>
                     </div>
-                    <div className="model-add-row">
-                        <input className="model-inline-input" id="customCustomModelId" type="text" placeholder="Custom model ID (e.g. my-model)" autoComplete="off" spellCheck={false} />
-                        <input className="model-inline-input" id="customCustomModelName" type="text" placeholder="Display name (optional)" autoComplete="off" spellCheck={false} />
-                        <button type="button" className="settings-action-btn mini" id="customCustomModelAddBtn">+ Add model</button>
-                    </div>
                     <div className="model-pick-list" id="customApiModelList"></div>
                 </div>
                 <div className="custom-api-note">If the API has no /models list, Name is used as the model id. Only ticked models show on the main page.</div>
@@ -198,15 +193,15 @@ function FetchModelsWindow() {
                     <button type="button" className="model-tick-all" id="fetchModelsTickAll" role="checkbox" aria-checked="false" title="Select all / unselect all">✓</button>
                     <span className="model-pick-status" id="fetchModelsStatus">Fetching models…</span>
                 </div>
-                <div className="model-add-row">
-                    <input className="model-inline-input" id="fetchCustomModelId" type="text" placeholder="Custom model ID (e.g. my-model)" autoComplete="off" spellCheck={false} />
-                    <input className="model-inline-input" id="fetchCustomModelName" type="text" placeholder="Display name (optional)" autoComplete="off" spellCheck={false} />
-                    <button type="button" className="settings-action-btn mini" id="fetchCustomModelAddBtn">+ Add model</button>
+                <div className="model-search-row">
+                    <input className="model-search-input" id="fetchModelsSearch" type="text" placeholder="Search models by name…" autoComplete="off" spellCheck={false} aria-label="Search models" />
+                    <button type="button" className="model-search-clear" id="fetchModelsSearchClear" title="Clear search" aria-label="Clear search" style={{ display: 'none' }}>✕</button>
+                    <span className="model-search-count" id="fetchModelsSearchCount"></span>
                 </div>
                 <div className="model-pick-list fetch-models-list" id="fetchModelsList"></div>
                 <div className="fetch-models-actions">
                     <button type="button" className="settings-action-btn primary" id="fetchModelsSaveBtn">Save selection</button>
-                    <span className="model-pick-hint">Only ticked models show on the main page. Custom models have Edit / Rename / Delete.</span>
+                    <span className="model-pick-hint">Only ticked models show on the main page.</span>
                 </div>
             </div>
         </div>
@@ -226,6 +221,7 @@ function SettingsOverlay() {
                     {/* New sectioned layout: one pane at a time (script.js switches them) */}
                     <nav className="settings-nav" aria-label="Settings sections">
                         <button type="button" className="settings-nav-item active" data-pane="ai-agents">AI Agents</button>
+                        <button type="button" className="settings-nav-item" data-pane="browser">Browser</button>
                         <button type="button" className="settings-nav-item" data-pane="telegram">Telegram Connection</button>
                         <button type="button" className="settings-nav-item" data-pane="soul">Soul Management</button>
                         <button type="button" className="settings-nav-item" data-pane="skills">Skills Management</button>
@@ -237,21 +233,8 @@ function SettingsOverlay() {
                     </nav>
                     <div className="settings-panel-content settings-panes">
 
-                    {/* AI Agents: provider, auto fallback, API keys, model selection */}
+                    {/* AI Agents: auto fallback, API keys, per-provider model selection */}
                     <div className="settings-pane active" data-pane="ai-agents" id="settingsModelView">
-                        <div className="settings-section-heading">Provider</div>
-                        <div className="model-select-row">
-                            <div className="model-select-field">
-                                <label className="model-select-label">Provider</label>
-                                <div className="model-dropdown" id="providerDropdown">
-                                    <button className="model-dropdown-trigger" type="button">
-                                        <span className="model-dropdown-value placeholder">Select a provider…</span>
-                                        <svg className="model-dropdown-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
-                                    </button>
-                                    <div className="model-dropdown-menu"></div>
-                                </div>
-                            </div>
-                        </div>
                         <div className="auto-fallback-row">
                             <span className="auto-fallback-label">Auto API fallback</span>
                             <button type="button" className="switch-toggle" id="autoFallbackToggle" role="switch" aria-checked="true" aria-label="Auto API fallback" title="If the selected API fails, try the next configured API automatically">
@@ -268,7 +251,38 @@ function SettingsOverlay() {
                             <button type="button" className="custom-api-add-btn" id="customApiAddBtn">+ Add Other API</button>
                         </div>
                         <button className="settings-save-btn" id="settingsSaveBtn">Save</button>
-                        <p className="settings-pane-desc settings-models-hint">Model selection lives with each provider: type an API key or click <b>Models</b> on a provider row, or open <b>Other API</b> — each model list has its own tick-all and Save selection.</p>
+                        <p className="settings-pane-desc settings-models-hint">Model selection lives with each provider: add an API key, then click <b>Models</b> on that provider's row (or <b>Fetch models</b> inside Other API), tick the models to use, and press <b>Save selection</b>. The chat box's model picker then shows the saved models.</p>
+                    </div>
+
+                    {/* Browser: extension status, dedicated browser profile, connect steps */}
+                    <div className="settings-pane" data-pane="browser" id="settingsBrowserView">
+                        <div className="browser-settings">
+                            <div className="browser-settings-title">Browser</div>
+                            <div className="browser-settings-sub">Connect Chrome or Edge so the agent can drive web pages. WinGent attaches to your open browser through WinGentBridge without closing or restarting it; if it cannot attach, it falls back to Microsoft Edge on WinGent's own profile.</div>
+                            <div className="browser-status-card">
+                                <div className="browser-status-row">
+                                    <span className="browser-status-dot" id="browserStatusDot" aria-hidden="true"></span>
+                                    <span className="browser-status-text" id="browserExtStatus">Checking browser extension…</span>
+                                    <button type="button" className="browser-pair-btn" id="browserPairBtn">Pair again</button>
+                                </div>
+                                <div className="browser-local" id="browserLocalAddress">Local address: —</div>
+                                <div className="browser-meta-grid">
+                                    <div className="browser-meta-row"><span className="browser-meta-label">Connected browser</span><span className="browser-meta-value" id="browserEngineValue">—</span></div>
+                                    <div className="browser-meta-row"><span className="browser-meta-label">Extension folder</span><span className="browser-meta-value" id="browserExtensionPath">—</span></div>
+                                    <div className="browser-meta-row"><span className="browser-meta-label">Extension ID</span><span className="browser-meta-value" id="browserExtensionId">—</span></div>
+                                    <div className="browser-meta-row"><span className="browser-meta-label">Extension version</span><span className="browser-meta-value" id="browserExtensionVersion">—</span></div>
+                                    <div className="browser-meta-row"><span className="browser-meta-label">Extension state</span><span className="browser-meta-value" id="browserExtensionState">—</span></div>
+                                </div>
+                            </div>
+                            <div className="browser-steps-title">First time here? Connect your browser in 3 steps</div>
+                            <p className="browser-steps-desc">WinGent attaches to a browser you opened yourself through WinGentBridge, and falls back to Edge on its own profile only if it cannot attach. Install WinGentBridge once in that browser:</p>
+                            <ol className="browser-steps-list">
+                                <li><b>Install the extension.</b> <button type="button" className="settings-action-btn mini" id="browserOpenFolderBtn">Open extension folder</button> Open <code>edge://extensions</code> in Edge (or <code>chrome://extensions</code> in Chrome), turn on Developer mode, click “Load unpacked” and pick the folder that just opened.</li>
+                                <li><b>Connect to WinGent.</b> Keep WinGent open and make sure WinGentBridge is enabled in that browser. It reads the app's local address from <code>config.json</code> automatically. If the status above still says Waiting, click “Pair again”.</li>
+                                <li><b>Grant access to a page.</b> Open the target page in that browser. When a browser task runs, WinGent attaches through WinGentBridge without closing or restarting your Chrome.</li>
+                            </ol>
+                            <p className="browser-steps-note">To stop, click “Take back” in the WinGent extension, or “Cancel” in the banner at the top of the browser window.</p>
+                        </div>
                     </div>
 
                     {/* Telegram Connection */}
@@ -287,6 +301,23 @@ function SettingsOverlay() {
                                 </span>
                             </div>
                             <div className="remote-instruction" id="remoteInstructions" style={{ display: 'none' }}>Please follow the on-screen instructions in the helper banner (top-right of your screen).</div>
+                            <div className="remote-status-card" id="remoteStatusCard">
+                                <div className="browser-status-row">
+                                    <span className="browser-status-dot" id="remoteStatusDot" aria-hidden="true"></span>
+                                    <span className="browser-status-text" id="remoteStatusText">Not connected</span>
+                                    <button className="settings-action-btn" id="remoteReconnectBtn" type="button" disabled>Reconnect</button>
+                                </div>
+                                <div className="browser-meta-grid">
+                                    <div className="browser-meta-row"><span className="browser-meta-label">Bot</span><span className="browser-meta-value" id="remoteBotUsername">—</span></div>
+                                    <div className="browser-meta-row"><span className="browser-meta-label">Connection</span><span className="browser-meta-value" id="remoteHealthState">—</span></div>
+                                    <div className="browser-meta-row"><span className="browser-meta-label">Pairing</span><span className="browser-meta-value" id="remotePairedState">—</span></div>
+                                    <div className="browser-meta-row"><span className="browser-meta-label">Last error</span><span className="browser-meta-value" id="remoteLastError">—</span></div>
+                                </div>
+                            </div>
+                            <div className="remote-commands" id="remoteCommands">
+                                <div className="remote-commands-title">Chat commands</div>
+                                <div className="remote-commands-list">/help · /info · /models · /model · /provider · /status · /stop · /new · /reset · /video · /last · /remote</div>
+                            </div>
                         </div>
                     </div>
 
@@ -356,16 +387,9 @@ function SettingsOverlay() {
                         <div className="settings-section-heading">Remote Control</div>
                         <p className="settings-pane-desc">Drive this Windows PC from a browser on your Tailnet or local network. Streaming uses WebRTC with input, clipboard, file transfer, audio and multi-display support.</p>
 
-                        <div className="remote-card">
-                            <div className="remote-card-head">
-                                <span className="remote-card-title">Remote Host</span>
-                                <button type="button" className="switch-toggle" id="remoteHostToggle" role="switch" aria-checked="false" aria-label="Enable Remote Host"><span className="switch-knob"></span></button>
-                            </div>
-                            <div className="remote-status-line" id="remoteHostStatus">Loading…</div>
-                            <div className="remote-inline-actions">
-                                <button type="button" className="settings-action-btn mini" id="remoteOpenViewerBtn">Open Remote Viewer</button>
-                                <button type="button" className="settings-action-btn mini" id="remoteRefreshStatusBtn">Refresh</button>
-                            </div>
+                        <div className="remote-inline-actions" style={{ marginBottom: '10px' }}>
+                            <button type="button" className="settings-action-btn mini" id="remoteOpenViewerBtn">Open Remote Viewer</button>
+                            <button type="button" className="settings-action-btn mini" id="remoteRefreshStatusBtn">Refresh</button>
                         </div>
 
                         <div className="remote-card">
@@ -412,6 +436,26 @@ function SettingsOverlay() {
                             </div>
                             <div className="settings-section-heading">Trusted devices</div>
                             <div className="remote-trusted-list" id="remoteTrustedList"></div>
+                        </div>
+
+                        <div className="remote-card">
+                            <div className="remote-card-head">
+                                <span className="remote-card-title">System services</span>
+                                <div className="remote-inline-actions">
+                                    <button type="button" className="settings-action-btn mini" id="serviceTailscaleOnBtn">Turn Tailscale on</button>
+                                    <button type="button" className="settings-action-btn mini" id="serviceRefreshBtn">Refresh</button>
+                                </div>
+                            </div>
+                            <div className="remote-status-line" id="serviceStatusLine">Inspecting Windows services…</div>
+                            <div className="remote-inline-actions">
+                                <input className="custom-api-input" id="serviceSearchInput" type="text" placeholder="Search services (name or display name)…" />
+                                <button type="button" className="settings-action-btn mini" id="serviceSearchBtn">Find</button>
+                            </div>
+                            <div className="remote-inline-actions">
+                                <select className="custom-api-input" id="serviceSelect" aria-label="Windows service"></select>
+                                <button type="button" className="settings-action-btn mini" id="serviceStartBtn">Start service</button>
+                            </div>
+                            <div className="remote-status-line remote-muted">Commands: <code>tailscale status</code> to inspect, <code>tailscale up</code> to turn Tailscale back on.</div>
                         </div>
 
                         <div className="remote-card">
@@ -704,6 +748,23 @@ function App() {
                         <button type="button" className="settings-action-btn" id="pairingOnceBtn">Allow Once</button>
                         <button type="button" className="settings-action-btn primary" id="pairingTrustBtn">Always Trust</button>
                     </div>
+                </div>
+            </div>
+
+            {/* Activity Logs panel (opened from the sidebar Logs button; wired by left_bar.js) */}
+            <div className="logs-overlay" id="logsOverlay" hidden>
+                <div className="logs-panel" role="dialog" aria-modal="true" aria-label="Activity Logs">
+                    <div className="logs-header">
+                        <span className="logs-title">Activity Logs</span>
+                        <span className="logs-count" id="logsCount"></span>
+                        <div className="logs-actions">
+                            <button type="button" className="settings-action-btn mini" id="logsRefreshBtn">Refresh</button>
+                            <button type="button" className="settings-action-btn mini" id="logsClearBtn">Clear</button>
+                            <button type="button" className="settings-action-btn mini" id="logsCloseBtn" aria-label="Close logs">✕</button>
+                        </div>
+                    </div>
+                    <div className="logs-sub">Every task, tool call and action with local time, in order.</div>
+                    <div className="logs-list" id="logsList"><div className="logs-empty">No activity logged yet.</div></div>
                 </div>
             </div>
 

@@ -1087,19 +1087,42 @@ fn apply_thinking(py: Python<'_>, provider: &Obj<'_>) -> PyResult<()> {
     };
     for (model, entry) in mappings.iter() {
         let Ok(entry) = entry.cast_into::<PyDict>() else { continue };
-        let Some(levels) = levels_of.get_item(&model).ok().and_then(|l| l.extract::<Vec<String>>().ok()) else { continue };
-        let Some(lowest) = levels.iter().find(|l| *l != "off").or(levels.first()) else { continue };
-        let mut level = lowest.clone();
-        if let (Some((_, wanted)), Some(api)) = (&pick, &picked_api) {
-            let same = match entry.get_item("api_name")? {
-                Some(own) => own.eq(api)?,
-                None => false,
-            };
-            if same && levels.contains(wanted) {
-                level = wanted.clone();
+        let model_name = model.str()?.to_string();
+        // Is this the model the user picked in the Thinking menu? Match by
+        // table key or by api_name, so a model that thinking.json does not
+        // list still gets the picked effort written into its table entry.
+        let is_picked = match &pick {
+            Some((picked_model, _)) => {
+                let by_model = picked_model == &model_name;
+                let by_api = match (&picked_api, entry.get_item("api_name")?) {
+                    (Some(api), Some(own)) => own.eq(api)?,
+                    _ => false,
+                };
+                by_model || by_api
             }
-        }
-        write_level(py, &name, &model.str()?.to_string(), &entry, &level)?;
+            None => false,
+        };
+        let levels = levels_of.get_item(&model).ok().and_then(|l| l.extract::<Vec<String>>().ok());
+        let level = match levels {
+            Some(levels) if !levels.is_empty() => {
+                let Some(lowest) = levels.iter().find(|l| *l != "off").or(levels.first()) else { continue };
+                let mut level = lowest.clone();
+                if let (Some((_, wanted)), true) = (&pick, is_picked) {
+                    if levels.contains(wanted) {
+                        level = wanted.clone();
+                    }
+                }
+                level
+            }
+            _ => {
+                if is_picked {
+                    match &pick { Some((_, wanted)) => wanted.clone(), None => continue }
+                } else {
+                    continue
+                }
+            }
+        };
+        write_level(py, &name, &model_name, &entry, &level)?;
     }
     Ok(())
 }

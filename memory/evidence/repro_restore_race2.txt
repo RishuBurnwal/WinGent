@@ -1,0 +1,15 @@
+REPRO restore-then-next-run — 2027-01-01 01:46:33
+temp data root: C:\Users\rishu\AppData\Local\Temp\wg_race3_zni7xvmt
+dedicated wingent profile: C:\Users\rishu\AppData\Local\Temp\wg_race3_zni7xvmt\browser_profiles\wingent\chrome
+
+--- A: injected failure right after take_chrome ---
+A raised after 12.7s: RuntimeError('injected failure after take_chrome')
+after A restore mains: [
+ "MAIN 7356 :: \"C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe\" --user-data-dir=C:\\Users\\rishu\\AppData\\Local\\Temp\\wg_race3_zni7xvmt\\browser_profiles\\wingent\\chrome --no-first-run --no-default-browser-check --restore-last-session"
+]
+after A restore taken: 0
+
+--- B: next parallel run IMMEDIATELY after restore ---
+B finished in 25.0s err=None res={"status": "success", "message": "2/2 tasks succeeded", "results": [{"task": "Open example.com and report its title.", "status": "success", "message": "Race task done."}, {"task": "Say what a browser tab is.", "status": "success", "message": "Race task done."}]}
+B mock LLM calls: 2
+REPRO_RESULT: NO_REPRO

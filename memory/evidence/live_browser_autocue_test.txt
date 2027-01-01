@@ -1,0 +1,26 @@
+Live restart + live tests + browser-agent "AutoCue" fix proof (2026-12-31)
+=======================================================================
+Running app: http://127.0.0.1:27321 (WINGENT_UI=webview, WINGENT_API_TOKEN=livetest123, background process 10816). Fake AI logger: http://127.0.0.1:8787.
+
+1) Live API checks after restart
+- GET /api/providers: 200; Fake loggings custom_253af139 model gpt-4o thinking levels off/low/medium/high/max; Token Harbor models present.
+- GET /api/mcp/status: 60 tools, includes new MCP tools.
+- GET /api/models?provider=custom_253af139&refresh=1: source=api, 6 models, selected=['gpt-4o'].
+- POST /api/start-agent (computer mode, Fake loggings, effort high): acting request reached fake logger with Default Soul exact in system prompt (40040 chars), skills catalog block with '- browser:' and '- libreoffice_calc:', reasoning_effort=high.
+- Test chat deleted via DELETE /api/chats/<id> -> 404 afterwards.
+
+2) Live UI checks (screenshots in memory/evidence/)
+- live-settings-ai-agents.png: no Provider dropdown, no model display-name fields ("Naam" removed).
+- live-fetch-models-dialog.png: Fake loggings models dialog shows "6 model(s) fetched live from the API", 6 models, no display-name box; Save selection kept selected ['gpt-4o'].
+- Chat model picker shows model IDs only; Thinking menu has Off/Low/Medium/High/Max.
+
+3) Browser agent run + "AutoCue" root cause
+- Root cause: old unpacked extension copy at C:\Users\rishu\.AutoCua\AutoCuaBridge (manifest name AutoCua, <title>AutoCua</title>, placeholder "Message AutoCua…") was the old branding visible in the browser window/small screen; Chrome Secure Preferences still had extension entry ghmjabpbfkjopkcidbgkcaednmkigbco pointing at that path.
+- Fix: overwrote C:\Users\rishu\.AutoCua\AutoCuaBridge with the new WinGentBridge files; browser agent stages and loads C:\Users\rishu\.WinGent\WinGentBridge (manifest name WinGent, version_name 0.4.0, <title>WinGent</title>, placeholder "Message WinGent…").
+- Live browser run: POST /api/start-agent mode=browser, Fake loggings gpt-4o, effort low. Chrome relaunched with:
+  --restore-last-session --disable-extensions-except=C:\Users\rishu\.WinGent\WinGentBridge --disable-features=SkiaGraphite,DisableDisableExtensionsExceptCommandLineSwitch
+  Fake logger seq 40-45: 3 acting requests (tools 25, model gpt-4o, reasoning_effort low) + 3 vision-side requests; run ended incomplete only because fake model never calls tools.
+- Chrome chrome://extensions under this run shows card: WinGent 0.4.0, "WinGent browser bridge.", ID olpplbfbjlmdbgchkfedcnknkadjcici (Secure Preferences path C:\Users\rishu\.WinGent\WinGentBridge), service worker active.
+- Chrome side panel opened from Extensions menu -> WinGent: header "WinGent", greeting "Made To Do !", placeholder "Message WinGent…", model mimo-v2.6-flash:free, effort Low. No AutoCue/AutoCua text in UI tree or screenshot.
+- Screenshot: memory/evidence/live-browser-agent-sidepanel.png (Chrome window with WinGent extension card + side panel).
+- Test chats chat_1a2cc199640 (browser) and chat_1a2cc142a2c (computer) deleted; GET /api/chats count=0.

@@ -15,7 +15,7 @@ import re
 import uuid
 from pathlib import Path
 
-from WinGent import data_root, skills_platform
+from WinGent import data_root, skills_platform, default_skills, skills_dir
 
 DEFAULT_SOUL_ID = "default"
 DEFAULT_SOUL_NAME = "Default Soul"
@@ -169,6 +169,92 @@ def delete_soul(soul_id):
     if active_soul_id() == sid:
         _active_path().write_text(DEFAULT_SOUL_ID, encoding="utf-8")
     return {"deleted": True, "id": sid}
+
+
+SKILL_DESC_CHARS = 120
+SKILLS_TOTAL_CHARS = 3000
+SKILLS_MAX_ITEMS = 60
+
+
+def active_soul_text():
+    """Full system-prompt text of the active soul (default, edited default or custom)."""
+    soul = get_soul(active_soul_id())
+    content = (soul or {}).get("content") or ""
+    if content.strip():
+        return content
+    return default_soul_content()
+
+
+def _skill_description(text, filename):
+    """One short line describing a skill, always bounded to SKILL_DESC_CHARS."""
+    desc = ""
+    for line in (text or "").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or line.startswith("```"):
+            continue
+        line = re.sub(r"<[^>]+>", " ", line)
+        line = re.sub(r"\s+", " ", line).strip()
+        if line:
+            desc = line
+            break
+    if not desc:
+        desc = Path(filename or "").stem.replace("_", " ").strip() or "Skill guide"
+    if len(desc) > SKILL_DESC_CHARS:
+        desc = desc[:SKILL_DESC_CHARS - 1].rstrip() + "…"
+    return desc
+
+
+def skills_catalog_text():
+    """Bounded skills index: '<name>: <short description>' lines for the active
+    platform (shipped defaults + user skills, removed defaults left out).
+    The total is capped so the prompt context never grows out of bounds.
+    """
+    try:
+        plat = _platform()
+        entries = []
+        defaults = default_skills(plat) or {}
+        docs = {}
+        for name, text in defaults.items():
+            if str(name).lower().endswith(".md"):
+                docs[str(name)] = text
+        try:
+            folder = skills_dir(plat)
+            for p in sorted(folder.glob("*.md"), key=lambda x: x.name.lower()):
+                try:
+                    docs[p.name] = p.read_text(encoding="utf-8", errors="replace")
+                except Exception:
+                    continue
+        except Exception:
+            pass
+        for name in sorted(docs, key=str.lower):
+            label = name[:-3] if name.lower().endswith(".md") else name
+            entries.append((label, _skill_description(docs[name], name)))
+        lines, total = [], 0
+        for label, desc in entries[:SKILLS_MAX_ITEMS]:
+            line = f"- {label}: {desc}"
+            if total + len(line) + 1 > SKILLS_TOTAL_CHARS:
+                break
+            lines.append(line)
+            total += len(line) + 1
+        return "\n".join(lines)
+    except Exception:
+        return ""
+
+
+def build_run_prompt():
+    """The system prompt a run receives: the active soul text plus a short,
+    length-capped skills index (name + description) so the agent knows which
+    skills exist and can use them when the task needs one."""
+    soul = (active_soul_text() or "").strip()
+    skills = skills_catalog_text()
+    if not skills:
+        return soul
+    block = ("\n\n<available_skills>\n"
+             "These skills are how-to guides. The matching guide is loaded automatically "
+             "when its app or site is in front. When a task matches one, open its target "
+             "app/site so the full guide is applied.\n"
+             f"{skills}\n</available_skills>")
+    return soul + block
 
 
 def soul_for_run():

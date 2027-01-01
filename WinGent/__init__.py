@@ -69,6 +69,12 @@ IS_COMPILED = bool(getattr(sys, "frozen", False)) or ("__compiled__" in globals(
 # cli / minion children are spawned as `python -m ...` with no explicit cwd.
 _REPO_ROOT = Path(__file__).resolve().parent.parent
 
+# Where Rust stages WinGentBridge (stage_bridge.rs default_dest reads this).
+# In a checkout it is the package's single `extension` folder, so Settings -> Browser
+# shows/opens that folder and a browser can pick it directly with "Load unpacked".
+# WINGENT_BRIDGE_DEST still wins (tests stage their own copy).
+ENV_BRIDGE_DEST = "WINGENT_BRIDGE_DEST"
+
 
 def _home_dir() -> Path:
     """The user's home. Path.home() honours USERPROFILE on Windows."""
@@ -76,6 +82,25 @@ def _home_dir() -> Path:
         return Path.home()
     except Exception:
         return Path(os.path.expanduser("~"))
+
+
+def extension_dir() -> Path:
+    """The WinGentBridge folder the browser loads unpacked (no edge/chrome in path)."""
+    override = (os.environ.get(ENV_BRIDGE_DEST) or "").strip()
+    if override:
+        return Path(override).expanduser()
+    if IS_COMPILED:
+        return _home_dir() / ".WinGent" / "extension"
+    return _REPO_ROOT / "WinGent" / "extension"
+
+
+# Pinned at import so every child process (banner, agents, Rust bridge) stages
+# into the same folder and Settings reads the same path back. Blank/whitespace
+# overrides are cleared first: Rust reads the variable raw, so it must see the
+# same resolved path Python's extension_dir() returns.
+if not (os.environ.get(ENV_BRIDGE_DEST) or "").strip():
+    os.environ.pop(ENV_BRIDGE_DEST, None)
+os.environ.setdefault(ENV_BRIDGE_DEST, str(extension_dir()))
 
 
 def _base_dir() -> Path:

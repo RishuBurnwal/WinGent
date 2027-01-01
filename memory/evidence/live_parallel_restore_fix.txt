@@ -1,0 +1,85 @@
+LIVE PARALLEL RESTORE TRY/FINALLY TEST — 2027-01-01 01:05:06
+temp data root: C:\Users\rishu\AppData\Local\Temp\wg_parallel_fix_copn7lds
+dedicated wingent profile: C:\Users\rishu\AppData\Local\Temp\wg_parallel_fix_copn7lds\browser_profiles\wingent\chrome
+mock OpenAI server listening on 127.0.0.1:8787
+before: user normal Chrome pids: [24736, 25628] taken: 0
+PASS before: the person's normal Chrome is running :: [24736, 25628]
+PASS before: no Chrome taken by WinGent
+
+--- A. failure after take_chrome (try/finally) ---
+raised: RuntimeError('injected failure after take_chrome (BUG-029)')
+PASS injected failure propagated out of run_parallel_web_agents :: RuntimeError('injected failure after take_chrome (BUG-029)')
+after A: taken=0 dedicated_normals=1
+MAIN 24736 :: "C:\Program Files\Google\Chrome\Application\chrome.exe"
+MAIN 25628 :: "C:\Program Files\Google\Chrome\Application\chrome.exe" --user-data-dir=C:\Users\rishu\Desktop\AutoCua-main\WinGent_data\browser_profiles\wingent\chrome --no-first-run --no-default-browser-check --restore-last-session
+MAIN 29336 :: "C:\Program Files\Google\Chrome\Application\chrome.exe" --user-data-dir=C:\Users\rishu\AppData\Local\Temp\wg_parallel_fix_copn7lds\browser_profiles\wingent\chrome --no-first-run --no-default-browser-check --restore-last-session
+MAIN 21520 :: 
+EXTENSION_RENDERER_COUNT=5
+TAKEN_BY_WINGENT_COUNT=0
+PREF_EXTENSION_ENTRIES=42
+  EXT admccjkmockfdflocgggjfgdacdodkdf location=5 state= path=C:\Program Files\Google\Chrome\Application\153.0.8010.53\resources\glic_extension
+  EXT ahfgeienlihckogmohjhadlkjgocpleb location=5 state= path=C:\Program Files\Google\Chrome\Application\143.0.7499.110\resources\web_store
+  EXT ajkhmmldknmfjnmeedkbkkojgobmljda location=1 state= path=ajkhmmldknmfjnmeedkbkkojgobmljda\1.5.9_0
+  EXT bebgeeflekpiljkjbafcflpnalnpfnlf location= state= path=
+  EXT bhbcbkonalnjkflmdkdodieehnmmeknp location= state= path=
+  EXT bhmoekbeakkmhaakojecgmnaomcepboa location=4 state= path=C:\Users\rishu\AppData\Local\MonkeyCode\browser-extension
+  EXT bmjfeaainbhhalaobojkmagmeneeennc location= state= path=
+  EXT cecngibhkljoiafhjfmcgbmikfogdiko location= state= path=
+  EXT ddkjiahejlhfcafbddmgiahcphecmpfh location=1 state= path=ddkjiahejlhfcafbddmgiahcphecmpfh\2026.1228.1533_0
+  EXT dgdelbjijbkahooafjfnonijppnffhmd location= state= path=
+  EXT dnolinbkicmedadaigcedkmndcpahmml location= state= path=
+  EXT eiaeiblijfjekdanodkjadfinkhbfgcd location= state= path=
+  EXT ejoleppdfgjdndddcjoehopknmlglojp location=6 state= path=ejoleppdfgjdndddcjoehopknmlglojp\0.6.1_0
+  EXT fignfifoniblkonapihmkfakmlgkbkcf location=5 state= path=C:\Program Files\Google\Chrome\Application\143.0.7499.110\resources\network_speech_synthesis/mv3
+  EXT fjoaledfpmneenckfbpdfhkmimnjocfa location= state= path=
+  EXT geplbbbmdpmdodfmohpikfacgkfpkhec location= state= path=
+  EXT ghbmnnjooekpmoecnnnilnnbdlolhkhi location= state= path=
+  EXT ghmjabpbfkjopkcidbgkcaednmkigbco location=8 state= path=C:\Users\rishu\.AutoCua\AutoCuaBridge
+  EXT gighmmpiobklfepjocnamgkkbiglidom location=1 state= path=gighmmpiobklfepjocnamgkkbiglidom\6.58.2_0
+  EXT ginpbkfigcoaokgflihfhhmglmbchinc location= state= path=
+  EXT gjjabgpgjpampikjhjpfhneeoapjbjaf location=5 state= path=C:\Users\rishu\AppData\Local\Googl
+PASS A: finally restored Chrome: no taken Chrome left
+PASS A: dedicated WinGent profile Chrome relaunched normally (no switch) :: MAIN 29336 :: "C:\Program Files\Google\Chrome\Application\chrome.exe" --user-data-dir=C:\Users\rishu\AppData\Local\Temp\wg_parallel_fix_copn7lds\browser_profiles\wingent\chrome --no-first-run --no-default-browser-check -
+PASS A: dedicated Chrome relaunched with --restore-last-session
+PASS A: person's normal Chrome pid still alive :: 24736
+
+--- B. 2 real parallel headful tasks ---
+run_parallel_web_agents returned in 17.2s: {"status": "success", "message": "2/2 tasks succeeded", "results": [{"task": "Open example.com and report its title.", "status": "success", "message": "Parallel task done."}, {"task": "Say what a browser tab is.", "status": "success", "message": "Parallel task done."}]}
+PASS B: parallel run reported success :: success
+PASS B: both tasks succeeded :: [('success', 'Parallel task done.'), ('success', 'Parallel task done.')]
+PASS B: mock LLM was called by the parallel children :: calls before=0 after=2
+after B: taken=0 dedicated_normals=1
+MAIN 24736 :: "C:\Program Files\Google\Chrome\Application\chrome.exe"
+MAIN 25628 :: "C:\Program Files\Google\Chrome\Application\chrome.exe" --user-data-dir=C:\Users\rishu\Desktop\AutoCua-main\WinGent_data\browser_profiles\wingent\chrome --no-first-run --no-default-browser-check --restore-last-session
+MAIN 13008 :: "C:\Program Files\Google\Chrome\Application\chrome.exe" --user-data-dir=C:\Users\rishu\AppData\Local\Temp\wg_parallel_fix_copn7lds\browser_profiles\wingent\chrome --no-first-run --no-default-browser-check --restore-last-session
+EXTENSION_RENDERER_COUNT=5
+TAKEN_BY_WINGENT_COUNT=0
+PREF_EXTENSION_ENTRIES=42
+  EXT admccjkmockfdflocgggjfgdacdodkdf location=5 state= path=C:\Program Files\Google\Chrome\Application\153.0.8010.53\resources\glic_extension
+  EXT ahfgeienlihckogmohjhadlkjgocpleb location=5 state= path=C:\Program Files\Google\Chrome\Application\143.0.7499.110\resources\web_store
+  EXT ajkhmmldknmfjnmeedkbkkojgobmljda location=1 state= path=ajkhmmldknmfjnmeedkbkkojgobmljda\1.5.9_0
+  EXT bebgeeflekpiljkjbafcflpnalnpfnlf location= state= path=
+  EXT bhbcbkonalnjkflmdkdodieehnmmeknp location= state= path=
+  EXT bhmoekbeakkmhaakojecgmnaomcepboa location=4 state= path=C:\Users\rishu\AppData\Local\MonkeyCode\browser-extension
+  EXT bmjfeaainbhhalaobojkmagmeneeennc location= state= path=
+  EXT cecngibhkljoiafhjfmcgbmikfogdiko location= state= path=
+  EXT ddkjiahejlhfcafbddmgiahcphecmpfh location=1 state= path=ddkjiahejlhfcafbddmgiahcphecmpfh\2026.1228.1533_0
+  EXT dgdelbjijbkahooafjfnonijppnffhmd location= state= path=
+  EXT dnolinbkicmedadaigcedkmndcpahmml location= state= path=
+  EXT eiaeiblijfjekdanodkjadfinkhbfgcd location= state= path=
+  EXT ejoleppdfgjdndddcjoehopknmlglojp location=6 state= path=ejoleppdfgjdndddcjoehopknmlglojp\0.6.1_0
+  EXT fignfifoniblkonapihmkfakmlgkbkcf location=5 state= path=C:\Program Files\Google\Chrome\Application\143.0.7499.110\resources\network_speech_synthesis/mv3
+  EXT fjoaledfpmneenckfbpdfhkmimnjocfa location= state= path=
+  EXT geplbbbmdpmdodfmohpikfacgkfpkhec location= state= path=
+  EXT ghbmnnjooekpmoecnnnilnnbdlolhkhi location= state= path=
+  EXT ghmjabpbfkjopkcidbgkcaednmkigbco location=8 state= path=C:\Users\rishu\.AutoCua\AutoCuaBridge
+  EXT gighmmpiobklfepjocnamgkkbiglidom location=1 state= path=gighmmpiobklfepjocnamgkkbiglidom\6.58.2_0
+  EXT ginpbkfigcoaokgflihfhhmglmbchinc location= state= path=
+  EXT gjjabgpgjpampikjhjpfhneeoapjbjaf location=5 state= path=C:\Users\rishu\AppData\Local\Google\Chrome\User D
+PASS B: finally restored Chrome: no taken Chrome left
+PASS B: dedicated WinGent profile Chrome relaunched normally (no switch) :: MAIN 13008 :: "C:\Program Files\Google\Chrome\Application\chrome.exe" --user-data-dir=C:\Users\rishu\AppData\Local\Temp\wg_parallel_fix_copn7lds\browser_profiles\wingent\chrome --no-first-run --no-default-browser-check -
+PASS B: dedicated Chrome relaunched with --restore-last-session
+PASS B: person's normal Chrome pid still alive :: 24736
+
+SUMMARY 14/14 passed
+LIVE_PARALLEL_RESTORE_FIX: ALL_OK

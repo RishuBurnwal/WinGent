@@ -1,0 +1,15 @@
+WinGentBridge did not attach to your Chrome (not installed, disabled, or blocked by policy); using WinGent's own browser profile for this run (your Chrome stays untouched).
+Using WinGent's dedicated browser profile: C:\Users\rishu\Desktop\AutoCua-main\WinGent_data\browser_profiles\wingent-edge\chrome
+CHROME_MAIN_BEFORE [24736]
+FALLBACK_PROFILE C:\Users\rishu\Desktop\AutoCua-main\WinGent_data\browser_profiles\wingent-edge\chrome
+TAKE_CHROME_OK in 22.8s connected=True
+TABS_OK 0
+TAKEN_INFO {'pid': 4848, 'exe': 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe', 'user_data_dir': 'C:\\Users\\rishu\\Desktop\\AutoCua-main\\WinGent_data\\browser_profiles\\wingent-edge\\chrome'}
+CHROME_MAIN_AFTER_TAKE [24736]
+LOG [chrome] browser run ended: closed WinGent's dedicated browser (pid 4848); no window reopened
+RESTORE_RESULT {'restored': True, 'closed_pid': 4848, 'dedicated': True, 'user_data_dir': 'C:\\Users\\rishu\\Desktop\\AutoCua-main\\WinGent_data\\browser_profiles\\wingent-edge\\chrome'}
+TAKEN_AFTER_RESTORE None
+EDGE_MAIN_AFTER_RESTORE []
+CHROME_MAIN_AFTER_RESTORE [24736]
+EDGE_DEDICATED_TEST ALL_OK
+EDGE_TEST_EXIT=0

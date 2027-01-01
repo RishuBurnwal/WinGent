@@ -1,0 +1,43 @@
+LIVE TELEGRAM AGENT FLOW — 2026-12-31 23:54:36
+config present: token=True owner_chat_id=True
+PASS .env has TELEGRAM_BOT_TOKEN and TELEGRAM_OWNER_CHAT_ID
+app /api/telegram/status -> {"bot_username": "RishuAutoCuaBot", "connected": true, "pair_code": null}
+PASS running app reports Telegram connected with bot username :: RishuAutoCuaBot
+PASS running app log shows Telegram polling loop is live
+getMe -> username=@RishuAutoCuaBot id=9117376216 is_bot=True
+PASS Bot API getMe succeeds :: RishuAutoCuaBot
+available providers: ['custom_253af139']
+PASS Telegram provider list includes saved custom provider custom_253af139 (key present) :: ['custom_253af139']
+owner /start sent: [{"kind": "message", "chat_id": 9040377009, "message_id": 57, "text": "🟢 WinGent online at 23:54:41\nProviders: custom_253af139", "buttons": []}, {"kind": "message", "chat_id": 9040377009, "message_id": 58, "text": "👋 Pick a provider:", "buttons": ["custom_253af139"]}]
+PASS owner /start delivered real Telegram replies (message ids) :: 2
+PASS provider picker lists custom_253af139 as a button :: ['custom_253af139']
+provider tap edit: [{"chat_id": 9040377009, "message_id": 58, "text": "Pick a model for custom_253af139:", "buttons": ["mock-model"]}]
+PASS provider tap shows live models (mock-model) from the provider :: [{'chat_id': 9040377009, 'message_id': 58, 'text': 'Pick a model for custom_253af139:', 'buttons': ['mock-model']}]
+model tap edit: [{"chat_id": 9040377009, "message_id": 58, "text": "✅ Provider: custom_253af139 / Model: mock-model\nSend me a task whenever you're ready.", "buttons": []}]
+PASS model tap makes Telegram chat ready :: {'phase': 'ready', 'provider': 'custom_253af139', 'model': 'mock-model'}
+task 1 telegram messages: [{"kind": "message", "chat_id": 9040377009, "message_id": 59, "text": "📝 Running: Say hello from telegram chat one  (custom_253af139 · mock-model)", "buttons": []}, {"kind": "message", "chat_id": 9040377009, "message_id": 60, "text": "✅ Done.", "buttons": []}]
+PASS task 1 ran and Telegram got real replies (Running + Done ids) :: ['📝 Running: Say hello from telegram chat one  (cust', '✅ Done.']
+PASS task 1 saved chat A :: chat_1a2cd58efe4
+task 1 provider requests: [{"path": "/v1/chat/completions", "model": "mock-model", "task": "Say hello from telegram chat one", "system_has_skills_index": true, "first_user_has_skills": false, "first_user_has_browser_guide": false, "first_user_len": 15577, "skills_excerpt": "", "assistant_calls": [], "has_tool_result": false}, {"path": "/v1/chat/completions", "model": "mock-model", "task": "<updated_user_request no=\"1\">\nSay hello from telegram chat one\n</updated_user_request no=\"1\">", "system_has_skills_index": true, "first_user_has_skills": false, "first_user_has_browser_guide": false, "first_user_len": 93, "skills_excerpt": "", "assistant_calls": ["todo_list"], "has_tool_result": true}]
+task 2 (plain) telegram messages: [{"kind": "message", "chat_id": 9040377009, "message_id": 61, "text": "I still remember the previous session (Task completed: Finished task: <updated_user_request no=\"1\">\nSay hello from telegram chat one\n</updated_user_request no=)", "buttons": ["🧠 Continue previous session", "🆕 Start fresh"]}]
+PASS plain follow-up asks Continue previous session / Start fresh :: [['🧠 Continue previous session', '🆕 Start fresh']]
+focused Chrome window: SpatialChat - Dream Team Office - Google Chrome
+task 3 (new chat me ...) telegram messages: [{"kind": "message", "chat_id": 9040377009, "message_id": 62, "text": "📝 Running: screen dekho aur batao  (custom_253af139 · mock-model)", "buttons": []}, {"kind": "message", "chat_id": 9040377009, "message_id": 63, "text": "✅ Done.", "buttons": []}]
+PASS 'new chat me ...' starts a run directly (no Continue/Fresh question) :: ['📝 Running: screen dekho aur batao  (custom_253af139 · mock-model)', '✅ Done.']
+PASS 'new chat me ...' created a NEW chat session (different from chat A) :: A=chat_1a2cd58efe4 B=chat_1a2cd594108
+PASS Telegram got real Done reply for the new chat task :: ['📝 Running: screen dekho aur batao  (cust', '✅ Done.']
+task 3 provider requests: [{"path": "/v1/chat/completions", "model": "mock-model", "task": "screen dekho aur batao", "system_has_skills_index": true, "first_user_has_skills": true, "first_user_has_browser_guide": true, "first_user_len": 16875, "skills_excerpt": "<skills>\n<browser_guidelines>\nBrowser control on Windows, for the web work you do yourself: a quick lookup, reading a page, a short click-through, the person's own accounts or a purchase. Multi-step site work and scraping go to `browser_agent`; its Chrome is n", "assistant_calls": [], "has_tool_result": false}, {"path": "/v1/chat/completions", "model": "mock-model", "task": "<updated_user_request no=\"1\">\nscreen dekho aur batao\n</updated_user_request no=\"1\">", "system_has_skills_index": true, "first_user_has_skills": false, "first_user_has_browser_guide": false, "first_user_len": 83, "skills_excerpt": "", "assistant_calls": ["todo_list"], "has_tool_result": true}]
+PASS new chat prompt was understood: task sent to the model is 'screen dekho aur batao' (prefix stripped, no 'new chat') :: screen dekho aur batao
+PASS skill auto-called: system prompt has <available_skills> index
+PASS skill auto-called: matched browser skill injected as <skills>/<browser_guidelines> with no manual call :: <skills>
+<browser_guidelines>
+Browser control on Windows, for the web work you do yourself: a quick lookup, reading a page, a short click-through, the person's 
+PASS tool auto-called: agent requested todo_list then done, and the tool result went back to the model :: ['todo_list']
+saved sessions: ['chat_1a2cd594108', 'chat_1a2cd58efe4'] active: 1798741508.3892434
+PASS two separate chats saved in the app (chat A and chat B) :: ['chat_1a2cd594108', 'chat_1a2cd58efe4']
+PASS saved chat B records the cleaned task and no 'new chat me' prefix :: 2090
+PASS saved chat B records the auto-called todo_list tool step
+PASS running app still reports Telegram connected at the end
+
+SUMMARY 23/23 passed
+LIVE_TELEGRAM_AGENT_FLOW: ALL_OK

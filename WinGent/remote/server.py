@@ -3,7 +3,6 @@
 import socket
 import threading
 import time
-import traceback
 
 from . import config, direct, host_app, native, rtc_host, system_ops, tailnet
 
@@ -145,8 +144,11 @@ class RemoteService:
     # ------------------------------------------------------------------ lifecycle
     def start_enabled(self):
         cfg = self.refresh_cfg()
-        if not cfg.get("enabled"):
+        if not (cfg.get("direct_enabled") or cfg.get("tailscale_enabled")):
             return
+        if not cfg.get("enabled"):
+            cfg = config.update(enabled=True)
+            self.cfg = cfg
         if cfg.get("direct_enabled"):
             self._start_direct()
         if cfg.get("tailscale_enabled"):
@@ -173,8 +175,9 @@ class RemoteService:
         cfg = self.refresh_cfg()
         ts = tailnet.get_status()
         direct_running = bool(self.direct is not None and self.direct.running)
-        enabled = bool(cfg.get("enabled"))
         direct_enabled = bool(cfg.get("direct_enabled"))
+        # Remote Control is ON when either option is on; both off means off.
+        enabled = bool(cfg.get("enabled") and (direct_enabled or cfg.get("tailscale_enabled")))
         share_url = self.share_url() if direct_enabled else ""
         direct_info = {
             "enabled": direct_enabled,
@@ -224,32 +227,33 @@ class RemoteService:
                 "framesEncoded": s.get("framesEncoded", 0), "inputCounts": s.get("inputCounts", {}),
                 "videoReady": s.get("videoReady", False), "codec": s.get("codec", ""),
                 "width": s.get("width", 0), "height": s.get("height", 0),
+                "audioReady": s.get("audioReady", False),
+                "audioFrames": s.get("audioFrames", 0),
+                "audioLoopback": s.get("audioLoopback", False),
             } for s in sessions],
             "firewall": fw,
         }
 
+    def _stop_host(self):
+        self._stop_direct()
+        try:
+            if self.tailscale_state.get("enabled"):
+                tailnet.disable_serve()
+        except Exception:
+            pass
+        self._stop_local()
+        self.tailscale_state = {"enabled": False, "url": "", "error": ""}
+        self.rtc.close_all()
+
     def set_host(self, enabled):
+        """Compatibility endpoint: on turns Direct Network on, off turns both off."""
         with self._lock:
-            cfg = config.update(enabled=bool(enabled))
+            if enabled:
+                return self.set_direct(enabled=True)
+            cfg = config.update(enabled=False, direct_enabled=False, tailscale_enabled=False)
             self.cfg = cfg
-            if cfg["enabled"]:
-                if cfg.get("direct_enabled"):
-                    self._start_direct()
-                if cfg.get("tailscale_enabled"):
-                    res = self._apply_tailscale(True)
-                    if not res.get("ok"):
-                        config.update(tailscale_enabled=False)
-                        self.refresh_cfg()
-            else:
-                self._stop_direct()
-                try:
-                    if self.tailscale_state.get("enabled"):
-                        tailnet.disable_serve()
-                except Exception:
-                    pass
-                self._stop_local()
-                self.tailscale_state = {"enabled": False, "url": "", "error": ""}
-                self.rtc.close_all()
+            self._stop_host()
+            self.direct_error = ""
             return {"ok": True, "status": self.status()}
 
     def set_direct(self, enabled=None, port=None, rotate_code=False):
@@ -263,6 +267,8 @@ class RemoteService:
                 cfg = config.update(rotate_code=bool(rotate_code), **changes)
             except (ValueError, TypeError) as error:
                 return {"ok": False, "error": str(error), "status": self.status()}
+            if cfg.get("direct_enabled") and not cfg.get("enabled"):
+                cfg = config.update(enabled=True)
             self.cfg = cfg
             if cfg["enabled"] and cfg.get("direct_enabled"):
                 self._start_direct()
@@ -271,24 +277,40 @@ class RemoteService:
             else:
                 self._stop_direct()
                 self.direct_error = ""
+            if not cfg.get("direct_enabled") and not cfg.get("tailscale_enabled"):
+                cfg = config.update(enabled=False)
+                self.cfg = cfg
+                self._stop_host()
+                self.direct_error = ""
             return {"ok": True, "status": self.status()}
 
     def set_tailscale(self, enabled):
         with self._lock:
-            cfg = config.update(tailscale_enabled=bool(enabled))
-            self.cfg = cfg
             if enabled:
+                cfg = config.update(tailscale_enabled=True)
                 if not cfg.get("enabled"):
-                    config.update(tailscale_enabled=False)
-                    self.refresh_cfg()
-                    return {"ok": False, "error": "Turn on Remote Host first.", "status": self.status()}
+                    cfg = config.update(enabled=True)
+                self.cfg = cfg
                 res = self._apply_tailscale(True)
                 if not res.get("ok"):
                     config.update(tailscale_enabled=False)
                     self.refresh_cfg()
+                    if not cfg.get("direct_enabled"):
+                        config.update(enabled=False)
+                        self.refresh_cfg()
+                        self._stop_host()
                     return {"ok": False, "error": res.get("error", "Tailscale serve failed"), "status": self.status()}
-            else:
-                self._apply_tailscale(False)
+                return {"ok": True, "status": self.status()}
+            cfg = config.update(tailscale_enabled=False)
+            self.cfg = cfg
+            self._apply_tailscale(False)
+            if not cfg.get("direct_enabled"):
+                cfg = config.update(enabled=False)
+                self.cfg = cfg
+                self._stop_direct()
+                self._stop_local()
+                self.tailscale_state = {"enabled": False, "url": "", "error": ""}
+                self.rtc.close_all()
             return {"ok": True, "status": self.status()}
 
     def revoke_trusted(self, credential_id):
@@ -321,8 +343,8 @@ class RemoteService:
 
     def open_viewer(self):
         cfg = self.refresh_cfg()
-        if not cfg.get("enabled") or not cfg.get("direct_enabled") or not (self.direct and self.direct.running):
-            return {"ok": False, "error": "Enable Remote Host and Direct Network first."}
+        if not cfg.get("direct_enabled") or not (self.direct and self.direct.running):
+            return {"ok": False, "error": "Turn on Direct Network first."}
         url = self.share_url()
         system_ops.open_url(url)
         return {"ok": True, "url": url}
@@ -347,6 +369,51 @@ def get_service():
         if _SERVICE is None:
             _SERVICE = RemoteService()
         return _SERVICE
+
+
+def status_snapshot():
+    """Read Remote Control state without creating a service in this process."""
+    svc = _SERVICE
+    if svc is not None:
+        return svc.status()
+    cfg = config.load()
+    ts = tailnet.get_status()
+    direct_enabled = bool(cfg.get("direct_enabled"))
+    enabled = bool((direct_enabled or cfg.get("tailscale_enabled")) and cfg.get("enabled"))
+    serve_enabled = bool(cfg.get("tailscale_enabled") and ts.get("logged_in"))
+    return {
+        "ok": True,
+        "enabled": enabled,
+        "running": False,
+        "direct": {
+            "enabled": direct_enabled,
+            "port": int(cfg.get("direct_port", config.DEFAULT_DIRECT_PORT)),
+            "running": False,
+            "passcode": cfg.get("token", ""),
+            "urls": [],
+            "share_url": "",
+            "host_key": "",
+            "host_key_error": "",
+            "qr_png_data_url": "",
+            "mdns": "",
+            "error": "",
+        },
+        "tailscale": {
+            "installed": bool(ts.get("installed")),
+            "version": ts.get("version", ""),
+            "backend_state": ts.get("backend_state", ""),
+            "logged_in": bool(ts.get("logged_in")),
+            "dns_name": ts.get("dns_name", ""),
+            "self_ips": ts.get("self_ips", []),
+            "serve_enabled": serve_enabled,
+            "serve_url": "",
+            "error": ts.get("error", ""),
+        },
+        "peers": ts.get("peers", []) if ts.get("logged_in") else [],
+        "trusted": config.load_trusted(),
+        "sessions": [],
+        "firewall": {"admin": False, "note": ""},
+    }
 
 
 def remote_cli(argv=None):

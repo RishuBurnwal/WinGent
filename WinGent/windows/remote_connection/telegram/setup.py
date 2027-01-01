@@ -14,13 +14,14 @@ missing element; Start-Process needs no scan and no focus, and works
 whether Edge is already running (the URL arrives as a new tab) or not.
 """
 import logging
-import os
 import subprocess
 import threading
 import time
 
 from WinGent.windows.remote_connection.banner import StatusBanner
-from WinGent.windows.remote_connection.telegram.service import _start_pairing
+from WinGent.windows.remote_connection.telegram.service import (
+    _start_pairing, restart_bot, get_health,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -137,24 +138,57 @@ def run(country_code: str = "", phone: str = "") -> bool:
             banner.wait_for_next(timeout=15)
             return False
 
-        # The bot obeys only the chat that sends this code. Telegram keeps a
-        # message sent now for up to 24 hours, so it pairs when the bot starts
-        # after the restart; the code also stays in Settings > Remote
-        # Connection until it is used.
+        # Start the bot with the freshly saved token IMMEDIATELY — before the
+        # user is asked to send the pairing code — so the bot is already
+        # listening when that message arrives. No app restart/os._exit needed.
+        banner.update("Token saved. Starting the Telegram bot…")
+        try:
+            restarted = bool(restart_bot())
+        except Exception:
+            logger.warning("setup: restart_bot failed", exc_info=False)
+            restarted = False
+        if not restarted:
+            banner.update(
+                "Could not start the Telegram bot with that token. "
+                "Check the token from @BotFather and press Connect again."
+            )
+            banner.wait_for_next(timeout=20)
+            return False
+
+        # Verify the bot really starts polling (or report a rejected token now,
+        # rather than promising a working bot). Never prints the token.
+        health = {}
+        deadline = time.monotonic() + 12.0
+        while time.monotonic() < deadline:
+            try:
+                health = get_health() or {}
+            except Exception:
+                health = {}
+            state = str(health.get("state") or "")
+            if state == "error":
+                banner.update(
+                    "Telegram rejected this bot token. Click Next, then press "
+                    "Connect again and paste a fresh token from @BotFather."
+                )
+                banner.wait_for_next(timeout=20)
+                return False
+            if state == "polling" or health.get("polling"):
+                break
+            time.sleep(0.5)
+
+        # The bot obeys only the chat that sends this code. It is already
+        # running, so the message pairs immediately; the code also stays in
+        # Settings > Remote Connection until it is used.
         banner.update(
-            "Saved. Last step: open your bot in Telegram and send it this code: "
+            "Bot connected. Last step: open your bot in Telegram and send it this code: "
             f"{code}. Click Next when you have sent it."
         )
         banner.wait_for_next()
-        banner.update("WinGent will close now. Open it again, and your bot will answer. "
-                      "The code is also in Settings > Remote Connection.")
-        # Give the message time to stream out + a beat for the user to read
-        # it, then hard-exit the whole process. The next boot starts the bot
-        # with the fresh TELEGRAM_BOT_TOKEN. os._exit skips atexit / finally
-        # cleanup, which is what we want.
-        time.sleep(5)
-        banner.close()
-        os._exit(0)
+        banner.update(
+            "All set. WinGent stays open and your bot now answers in Telegram. "
+            "The pairing code is also in Settings > Remote Connection until it is used."
+        )
+        return True
     finally:
         banner.close()
         with _SETUP_LOCK:

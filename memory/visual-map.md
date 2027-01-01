@@ -119,7 +119,7 @@ No existing MCP code anywhere in the repo (grep `mcp` in AutoCua → only a base
 
 ## Update 2026-12-31 — WinGent Overhaul Final State
 - **Entry & brand**: `wingent.py` (venv bootstrap, `--mcp`, `--remote`), `WinGent/` package, `WinGent_data/`, `WinGentBridge/`, `Win_Agent.rs` / `Mac_Agent.rs` / `Linux_Agent.rs`, `WinGent/android_connector/wingent-helper.jar`, UI title/aria `"WinGent"`.
-- **Settings UI**: panes `ai-agents`, `telegram`, `soul`, `skills`, `remote`, `mcp`, `rag`, `device`, `reset`; `#modelSelectionBlock` gone; model pills + Edit/Rename/Delete for non-default providers and custom models; MCP pane (`#settingsMcpView`) and Remote Control pane (`#settingsRemoteControlView`) with pairing modal (`#pairingApprovalOverlay`); LeftBar expanded MCP button `#mcpSidebarToggle` + collapsed rail pill `#mcpRailToggle`.
+- **Settings UI**: panes `ai-agents`, `telegram`, `soul`, `skills`, `remote`, `mcp`, `rag`, `device`, `reset`; `#modelSelectionBlock` gone; model pills + Edit/Rename/Delete for non-default providers; MCP pane (`#settingsMcpView`) and Remote Control pane (`#settingsRemoteControlView`) with pairing modal (`#pairingApprovalOverlay`); LeftBar expanded MCP button `#mcpSidebarToggle` + collapsed rail pill `#mcpRailToggle`.
 - **MCP**: `WinGent/mcp/` (11 tools) + `/api/mcp/{status,toggle,config}`.
 - **Remote**: `WinGent/remote/` (`wg_remote_native.dll`, rebranded `web/` 28 files, `host_app.py` remote APIs, `direct.py` dual listener/auth, `tailnet.py`, `rtc_host.py` aiortc VP8 video/audio/data channels, `input_inj.py` 0x01..0x09, `transfer.py` clipboard/uploads/downloads/drop-target, `display.py`, `system_ops.py`) + `/api/remote/*` routes.
 - **Graph**: refreshed `graphify-out/` (15913 nodes / 45292 edges / 424 communities).

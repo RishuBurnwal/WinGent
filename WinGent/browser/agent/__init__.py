@@ -25,6 +25,8 @@ from WinGent.agent_native.browser import (   # noqa: E402
     idle_bridge_stop,
     idle_bridge_requests,
     idle_bridge_answer,
+    idle_bridge_connected,
+    idle_bridge_info,
     ScannerError,
     CHROME_PORT,
 )
@@ -39,6 +41,8 @@ __all__ = [
     "idle_bridge_stop",
     "idle_bridge_requests",
     "idle_bridge_answer",
+    "idle_bridge_connected",
+    "idle_bridge_info",
     "ScannerError",
     "CHROME_PORT",
 ]

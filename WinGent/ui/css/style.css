@@ -749,6 +749,33 @@ body.settings-open #chatWrapper {
     text-align: left;
 }
 
+.remote-status-card {
+    width: 100%;
+}
+
+.remote-status-card .browser-status-text {
+    flex: 1 1 auto;
+}
+
+.remote-commands {
+    width: 100%;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    font-size: 11.5px;
+    line-height: 1.45;
+    color: rgba(100, 100, 100, 0.95);
+}
+
+.remote-commands-title {
+    font-weight: 700;
+    margin-bottom: 3px;
+    color: rgba(80, 80, 80, 0.95);
+}
+
+.remote-commands-list {
+    font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+    word-break: break-word;
+}
+
 .remote-service-btn {
     display: flex;
     align-items: center;
@@ -2399,6 +2426,44 @@ body.cli-mode .glass-button-wrapper {
 }
 .fetch-models-close:hover { background: rgba(205, 60, 60, 0.15); color: rgba(170, 40, 40, 0.98); }
 .fetch-models-list { max-height: 280px; }
+.model-pick-row[hidden] { display: none !important; }
+.model-search-row { display: flex; align-items: center; gap: 6px; }
+.model-search-input {
+    flex: 1 1 auto; min-width: 0;
+    padding: 6px 10px;
+    border: 1px solid rgba(0, 0, 0, 0.14);
+    border-radius: 8px;
+    background: #fff;
+    color: rgba(50, 50, 50, 0.95);
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    font-size: 12px;
+    outline: none;
+}
+.model-search-input:focus { border-color: rgba(120, 100, 180, 0.65); box-shadow: 0 0 0 2px rgba(120, 100, 180, 0.16); }
+.model-search-clear {
+    flex: 0 0 auto;
+    width: 24px; height: 24px;
+    display: flex; align-items: center; justify-content: center;
+    border: none; border-radius: 7px;
+    background: rgba(0, 0, 0, 0.06);
+    color: rgba(80, 80, 80, 0.9);
+    font-size: 11px; font-weight: 700; line-height: 1; cursor: pointer;
+}
+.model-search-clear:hover { background: rgba(205, 60, 60, 0.15); color: rgba(170, 40, 40, 0.98); }
+.model-search-count {
+    flex: 0 0 auto;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    font-size: 11px; font-weight: 600;
+    color: rgba(110, 100, 150, 0.95);
+    white-space: nowrap;
+}
+.model-search-empty {
+    padding: 16px 10px;
+    text-align: center;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    font-size: 12px;
+    color: rgba(120, 120, 120, 0.95);
+}
 .fetch-models-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .custom-api-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 
@@ -2416,46 +2481,6 @@ body.cli-mode .glass-button-wrapper {
     cursor: pointer;
 }
 .model-pick-row input[type="checkbox"] { width: 15px; height: 15px; accent-color: rgba(120, 100, 180, 0.95); flex: 0 0 auto; }
-.model-custom-badge {
-    flex: 0 0 auto;
-    padding: 1px 6px;
-    border-radius: 5px;
-    background: rgba(120, 100, 180, 0.16);
-    color: rgba(90, 70, 160, 0.95);
-    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-    font-size: 9.5px;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.03em;
-}
-.model-row-actions { display: inline-flex; gap: 4px; flex: 0 0 auto; margin-left: auto; }
-.model-row-btn {
-    padding: 3px 8px;
-    border: none;
-    border-radius: 6px;
-    background: rgba(0, 0, 0, 0.06);
-    color: rgba(70, 70, 70, 0.95);
-    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-    font-size: 10.5px;
-    font-weight: 600;
-    cursor: pointer;
-}
-.model-row-btn:hover { background: rgba(0, 0, 0, 0.12); }
-.model-row-btn.danger:hover { background: rgba(205, 60, 60, 0.16); color: rgba(170, 40, 40, 0.98); }
-.model-inline-editor { display: inline-flex; align-items: center; gap: 5px; flex: 1 1 auto; flex-wrap: wrap; margin-left: 8px; }
-.model-inline-input {
-    min-width: 0;
-    width: 120px;
-    padding: 4px 7px;
-    border: 1px solid rgba(0, 0, 0, 0.14);
-    border-radius: 6px;
-    background: #fff;
-    color: rgba(50, 50, 50, 0.95);
-    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-    font-size: 11.5px;
-}
-.model-add-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.model-add-row .model-inline-input { flex: 1 1 120px; width: auto; }
 .model-scope-pill {
     margin-left: auto;
     padding: 3px 8px;
@@ -2580,3 +2605,53 @@ body.settings-open .mcp-rail-toggle { visibility: hidden; opacity: 0; }
 .pairing-overlay[hidden] { display: none; }
 .pairing-panel { width: min(92vw, 420px); max-width: 420px; display: flex; flex-direction: column; gap: 10px; }
 .pairing-device { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 12.5px; color: rgba(55, 55, 55, 0.95); background: rgba(120, 100, 180, 0.08); border-radius: 9px; padding: 8px 10px; white-space: pre-wrap; }
+
+/* ---- Activity Logs panel (sidebar Logs button) ---- */
+.logs-overlay {
+    position: fixed; inset: 0; z-index: 340; display: flex; align-items: center; justify-content: center;
+    background: rgba(20, 20, 30, 0.35); padding: 24px;
+}
+.logs-overlay[hidden] { display: none; }
+.logs-panel {
+    width: min(94vw, 880px); max-height: 86vh; display: flex; flex-direction: column; gap: 8px;
+    background: #fff; border: 1px solid rgba(0, 0, 0, 0.1); border-radius: 16px; padding: 16px;
+    box-shadow: 0 22px 60px rgba(0, 0, 0, 0.24);
+}
+.logs-header { display: flex; align-items: center; gap: 10px; }
+.logs-title { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 15px; font-weight: 700; color: rgba(45, 45, 45, 0.98); }
+.logs-count { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 11px; color: rgba(115, 115, 115, 0.95); }
+.logs-actions { margin-left: auto; display: flex; align-items: center; gap: 6px; }
+.logs-sub { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 11.5px; color: rgba(110, 110, 110, 0.95); }
+.logs-list { flex: 1 1 auto; min-height: 160px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; padding-right: 4px; }
+.logs-row { border: 1px solid rgba(0, 0, 0, 0.07); border-radius: 10px; background: rgba(248, 248, 250, 0.9); padding: 7px 9px; display: flex; flex-direction: column; gap: 3px; }
+.logs-row-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 11px; color: rgba(110, 110, 110, 0.95); }
+.logs-badge { padding: 1px 7px; border-radius: 999px; background: rgba(90, 110, 180, 0.12); color: rgba(55, 70, 130, 0.95); font-weight: 700; font-size: 10px; text-transform: uppercase; letter-spacing: 0.03em; }
+.logs-action { font-weight: 700; color: rgba(55, 55, 55, 0.95); }
+.logs-msg { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 12px; color: rgba(45, 45, 45, 0.98); word-break: break-word; white-space: pre-wrap; }
+.logs-meta { font-family: Consolas, 'Courier New', monospace; font-size: 10.5px; color: rgba(95, 95, 105, 0.95); word-break: break-word; white-space: pre-wrap; max-height: 96px; overflow-y: auto; }
+.logs-empty { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 12px; color: rgba(120, 120, 120, 0.9); padding: 16px; text-align: center; }
+
+/* Settings -> Browser: extension status card + connect steps (matches the
+   Browser settings mockup: white card, status line, Pair again, local address). */
+.browser-settings { max-width: 720px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+.browser-settings-title { font-size: 22px; font-weight: 700; color: rgba(30, 30, 30, 0.96); }
+.browser-settings-sub { margin-top: 6px; font-size: 13px; color: rgba(90, 90, 90, 0.92); line-height: 1.5; }
+.browser-status-card { margin-top: 14px; padding: 14px 16px; border: 1px solid rgba(0, 0, 0, 0.12); border-radius: 12px; background: #fff; }
+.browser-status-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.browser-status-dot { width: 8px; height: 8px; border-radius: 50%; background: #d09a2a; flex: 0 0 auto; }
+.browser-status-dot.connected { background: #1d9e75; }
+.browser-status-dot.waiting { background: #d09a2a; }
+.browser-status-text { flex: 1 1 260px; font-size: 13px; font-weight: 600; color: rgba(40, 40, 40, 0.95); }
+.browser-pair-btn { padding: 7px 12px; border: 1px solid rgba(0, 0, 0, 0.12); border-radius: 8px; background: rgba(0, 0, 0, 0.04); color: rgba(40, 40, 40, 0.95); font-family: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+.browser-pair-btn:hover { background: rgba(0, 0, 0, 0.08); }
+.browser-local { margin-top: 8px; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 12px; color: rgba(90, 90, 90, 0.95); }
+.browser-meta-grid { margin-top: 12px; padding-top: 10px; border-top: 1px solid rgba(0, 0, 0, 0.08); display: grid; gap: 5px; }
+.browser-meta-row { display: flex; gap: 10px; font-size: 11.5px; line-height: 1.4; }
+.browser-meta-label { flex: 0 0 128px; color: rgba(110, 110, 110, 0.95); font-weight: 600; }
+.browser-meta-value { flex: 1 1 auto; min-width: 0; color: rgba(55, 55, 55, 0.95); word-break: break-all; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+.browser-steps-title { margin-top: 18px; font-size: 13px; font-weight: 700; color: rgba(35, 35, 35, 0.96); }
+.browser-steps-desc { margin-top: 6px; font-size: 12.5px; line-height: 1.55; color: rgba(85, 85, 85, 0.95); }
+.browser-steps-list { margin: 8px 0 0 18px; padding: 0; display: grid; gap: 8px; font-size: 12.5px; line-height: 1.55; color: rgba(75, 75, 75, 0.95); }
+.browser-steps-list code { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 11.5px; background: rgba(0, 0, 0, 0.05); padding: 1px 4px; border-radius: 4px; }
+.browser-steps-list .settings-action-btn { margin-left: 4px; }
+.browser-steps-note { margin-top: 10px; font-size: 11.5px; color: rgba(120, 120, 120, 0.95); }

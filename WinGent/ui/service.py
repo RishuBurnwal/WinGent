@@ -893,6 +893,37 @@ FIXED_PROVIDER_NAMES = {
 }
 
 
+def _fallback_thinking_levels(provider_id, model_id):
+    """Reasoning-effort levels for live models that thinking.json does not name.
+
+    Custom ("Other API") providers always get the effort menu because the
+    Python provider sends the picked level per run. Fixed providers get levels
+    only for model families that accept reasoning effort, so a non-reasoning
+    model is never sent a level it rejects.
+    """
+    pid = str(provider_id or "")
+    low = str(model_id or "").lower()
+    try:
+        from WinGent.llm_provider import catalog as provider_catalog
+        if pid not in provider_catalog.FIXED_PROVIDERS:
+            return ["off", "low", "medium", "high", "max"]
+    except Exception:
+        return []
+    if pid == "openai":
+        if any(k in low for k in ("o1", "o3", "o4", "gpt-5", "gpt-6", "codex")):
+            return ["low", "medium", "high"]
+    elif pid == "anthropic":
+        if "claude" in low:
+            return ["off", "low", "medium", "high", "max"]
+    elif pid == "google":
+        if "gemini" in low:
+            return ["minimal", "low", "medium", "high"]
+    elif pid == "groq":
+        if any(k in low for k in ("qwen", "deepseek", "gpt-oss", "reasoner")):
+            return ["low", "medium", "high"]
+    return []
+
+
 def get_llm_providers():
     """The fixed providers (OpenAI, Anthropic, Gemini, Groq, NVIDIA) plus the
     user's "Other API" custom providers. Each carries only the models selected
@@ -944,7 +975,7 @@ def get_llm_providers():
         for p in providers:
             levels = thinking.get(p['id']) or {}
             for m in p['models']:
-                m['thinking'] = levels.get(m['id']) or []
+                m['thinking'] = levels.get(m['id']) or _fallback_thinking_levels(p['id'], m['id'])
         return providers
     except Exception:
         debug_exception("get_llm_providers")
@@ -1051,6 +1082,12 @@ def get_provider_api_key(provider):
 webview_window = None
 active_agent_stop_event = None
 active_agent_session_id = None
+# The saved chat the current run belongs to (its chat_session_id), so deleting
+# that chat can stop the run instead of letting it write the chat back.
+_active_chat_session_id = None
+# Chats deleted while their run was still winding down: their late save is
+# skipped so a deleted chat never comes back with the old task's memory.
+_deleted_chat_ids = set()
 # The thread of the run going on (start-agent or start-coder), so a task from
 # elsewhere (Telegram) can tell the app is busy.
 _run_thread = None
@@ -1075,7 +1112,7 @@ def _stop_run_recording(run_id, tail=0.0):
         rec.stop(tail=tail)
 
 
-def _recording_done(run_id, chat_id):
+def _recording_done(run_id, chat_id, on_ready=None):
     """The recorder's finish callback for one run (it runs on the recorder's
     thread): compress screen.mp4 into screen_1080p.mp4 (utils/video_compress.py),
     which replaces it, then show the video in the run's turn, where its
@@ -1085,38 +1122,54 @@ def _recording_done(run_id, chat_id):
     The video itself goes out with the run's id either way: a run whose turn
     became an earlier one in the chat (the next task was sent meanwhile) gets
     it there (chat_scroll.js). The page drops a push for a chat the user has
-    left."""
+    left (chat_scroll.js). The page drops a push for a chat the user has
+    left.
+
+    on_ready(folder_or_none, video_path_or_none) is the caller's own hook (the
+    Telegram bot), called OUTSIDE the webview/_latest_run_id gate on every
+    completion path, after compression/fallback selection and the page push.
+    It is guarded so a callback failure can never break the recorder."""
     def done(folder):
-        def push(js, any_run=False):
-            if webview_window and (any_run or run_id == _latest_run_id):
+        video = None
+        try:
+            def push(js, any_run=False):
+                if webview_window and (any_run or run_id == _latest_run_id):
+                    try:
+                        webview_window.evaluate_js(js)
+                    except Exception:
+                        debug_exception("run video push")
+            chat = _js_escape(chat_id)
+            video = folder / "screen.mp4" if folder else None
+            if video and video.exists():
+                push(f"window.runVideoPreparing && window.runVideoPreparing('{chat}')")
+                _compressing.add(folder.name)
                 try:
-                    webview_window.evaluate_js(js)
+                    # Its ffmpeg: the system one, else imageio-ffmpeg's. Without
+                    # either, the uncompressed video is shown and kept.
+                    if shutil.which("ffmpeg") or importlib.util.find_spec("imageio_ffmpeg"):
+                        small = video_compress.compress(str(video), str(folder / "screen_1080p.mp4"))
+                        if small:
+                            video.unlink()
+                            video = Path(small)
                 except Exception:
-                    debug_exception("run video push")
-        chat = _js_escape(chat_id)
-        video = folder / "screen.mp4" if folder else None
-        if video and video.exists():
-            push(f"window.runVideoPreparing && window.runVideoPreparing('{chat}')")
-            _compressing.add(folder.name)
-            try:
-                # Its ffmpeg: the system one, else imageio-ffmpeg's. Without
-                # either, the uncompressed video is shown and kept.
-                if shutil.which("ffmpeg") or importlib.util.find_spec("imageio_ffmpeg"):
-                    small = video_compress.compress(str(video), str(folder / "screen_1080p.mp4"))
-                    if small:
-                        video.unlink()
-                        video = Path(small)
-            except Exception:
-                debug_exception("compress recording")
-            finally:
-                _compressing.discard(folder.name)
-        if video and video.exists():
-            url = _js_escape(f"/api/recordings/{folder.name}/{video.name}")
-            run = _js_escape(run_id)
-            push(f"window.showRunVideo && window.showRunVideo('{url}', '{chat}', '{run}')", any_run=True)
-        else:
-            # Nothing to show: the page stops waiting for it.
-            push(f"window.runVideoFailed && window.runVideoFailed('{chat}')")
+                    debug_exception("compress recording")
+                finally:
+                    _compressing.discard(folder.name)
+            if video and video.exists():
+                url = _js_escape(f"/api/recordings/{folder.name}/{video.name}")
+                run = _js_escape(run_id)
+                push(f"window.showRunVideo && window.showRunVideo('{url}', '{chat}', '{run}')", any_run=True)
+            else:
+                # Nothing to show: the page stops waiting for it.
+                push(f"window.runVideoFailed && window.runVideoFailed('{chat}')")
+        finally:
+            # The caller's own hook runs whatever happened above, without the
+            # webview/latest-run gate, and never raises into the recorder.
+            if on_ready is not None:
+                try:
+                    on_ready(folder, video if (video and video.exists()) else None)
+                except Exception:
+                    debug_exception("recording on_ready")
     return done
 
 
@@ -2052,57 +2105,6 @@ def get_selected_models_map():
         return jsonify({'selected': {}}), 500
 
 
-@app.route('/api/models/custom/save', methods=['POST'])
-def save_custom_model_route():
-    """Add a custom non-default model to a provider (or edit one with old_id).
-    Body: {provider, id, display_name?, old_id?}."""
-    from flask import request
-    try:
-        from WinGent.llm_provider import catalog as provider_catalog
-        data = request.get_json(silent=True) or {}
-        saved = provider_catalog.save_custom_model(
-            data.get('provider'), data.get('id'), data.get('display_name'), data.get('old_id'))
-        return jsonify({'status': 'saved', 'provider': str(data.get('provider') or ''), 'model': saved})
-    except ValueError as e:
-        return jsonify({'error': str(e)}), 400
-    except Exception:
-        debug_exception("save_custom_model_route")
-        return jsonify({'error': 'Failed to save custom model'}), 500
-
-
-@app.route('/api/models/custom/rename', methods=['POST'])
-def rename_custom_model_route():
-    """Rename a custom model's display name. Body: {provider, id, display_name}."""
-    from flask import request
-    try:
-        from WinGent.llm_provider import catalog as provider_catalog
-        data = request.get_json(silent=True) or {}
-        saved = provider_catalog.rename_custom_model(
-            data.get('provider'), data.get('id'), data.get('display_name'))
-        return jsonify({'status': 'renamed', 'provider': str(data.get('provider') or ''), 'model': saved})
-    except ValueError as e:
-        return jsonify({'error': str(e)}), 400
-    except Exception:
-        debug_exception("rename_custom_model_route")
-        return jsonify({'error': 'Failed to rename custom model'}), 500
-
-
-@app.route('/api/models/custom/delete', methods=['POST'])
-def delete_custom_model_route():
-    """Delete a custom model and untick it. Body: {provider, id}."""
-    from flask import request
-    try:
-        from WinGent.llm_provider import catalog as provider_catalog
-        data = request.get_json(silent=True) or {}
-        provider_catalog.delete_custom_model(data.get('provider'), data.get('id'))
-        return jsonify({'status': 'deleted', 'provider': str(data.get('provider') or ''), 'id': str(data.get('id') or '')})
-    except ValueError as e:
-        return jsonify({'error': str(e)}), 400
-    except Exception:
-        debug_exception("delete_custom_model_route")
-        return jsonify({'error': 'Failed to delete custom model'}), 500
-
-
 @app.route('/api/models/fetch', methods=['POST'])
 def fetch_custom_config_models():
     """Discover models for an Other API form that may not be saved yet.
@@ -2205,6 +2207,25 @@ _MCP_TOOL_NAMES = [
     'wingent_status', 'wingent_list_models', 'wingent_list_souls', 'wingent_list_skills',
     'wingent_screenshot', 'wingent_scan_ui', 'wingent_computer_action', 'wingent_shell',
     'wingent_run_agent', 'wingent_get_task', 'wingent_stop_agent',
+    'wingent_list_services', 'wingent_start_service',
+    'wingent_remote_status', 'wingent_remote_start', 'wingent_remote_stop',
+    'wingent_remote_direct', 'wingent_remote_tailscale', 'wingent_remote_qr',
+    'wingent_remote_pairing', 'wingent_remote_session', 'wingent_remote_firewall_sync',
+    'wingent_remote_wake', 'wingent_remote_open_viewer',
+    'wingent_read_logs', 'wingent_clear_logs',
+    'wingent_telegram_status', 'wingent_telegram_remote_qr',
+    'wingent_get_soul', 'wingent_set_soul', 'wingent_save_soul', 'wingent_delete_soul',
+    'wingent_get_skill', 'wingent_save_skill', 'wingent_delete_skill',
+    'wingent_list_chats', 'wingent_get_chat', 'wingent_delete_chat',
+    'wingent_api_key_status', 'wingent_save_api_key', 'wingent_fetch_models',
+    'wingent_set_model_selection',
+    'wingent_list_custom_providers', 'wingent_save_custom_provider',
+    'wingent_rename_custom_provider', 'wingent_delete_custom_provider',
+    'wingent_get_auto_fallback', 'wingent_set_auto_fallback', 'wingent_get_thinking_levels',
+    'wingent_get_rag_settings', 'wingent_save_rag_settings',
+    'wingent_get_vertex_config', 'wingent_save_vertex_config',
+    'wingent_permissions_status', 'wingent_request_permission',
+    'wingent_reset_all_data', 'wingent_new_chat', 'wingent_paired_devices',
 ]
 
 
@@ -2463,6 +2484,74 @@ def remote_open_viewer():
         return jsonify({'ok': False, 'error': 'Could not open the remote viewer'}), 500
 
 
+@app.route('/api/system/services', methods=['GET'])
+def system_services():
+    from flask import request
+    try:
+        from WinGent.remote import system_ops
+        result = system_ops.list_services(query=request.args.get('q', ''),
+                                          limit=request.args.get('limit', 100))
+        return jsonify(result)
+    except Exception as error:
+        return jsonify({'ok': False, 'services': [], 'error': str(error)}), 500
+
+
+@app.route('/api/system/services/start', methods=['POST'])
+def system_service_start():
+    from flask import request
+    try:
+        from WinGent.remote import config as remote_config, system_ops
+        data = request.get_json(silent=True) or {}
+        name = str(data.get('name') or '').strip()
+        if not name:
+            return jsonify({'ok': False, 'error': 'Service name is required.'}), 400
+        if name.lower() == 'tailscale':
+            result = system_ops.start_tailscale()
+            if result.get('ok') and remote_config.load().get('tailscale_enabled'):
+                try:
+                    result['tailscale_serve'] = _remote_service().set_tailscale(True)
+                except Exception as error:
+                    result['tailscale_serve'] = {'ok': False, 'error': str(error)}
+        else:
+            result = system_ops.start_service(name)
+        try:
+            from WinGent.utils import activity_log
+            activity_log.log_event("system", action="start_service",
+                                   message=("Started service " + name) if result.get('ok') else (result.get('error') or ('Could not start ' + name)),
+                                   service=name, ok=bool(result.get('ok')))
+        except Exception:
+            pass
+        return jsonify(result), (200 if result.get('ok') else 400)
+    except Exception as error:
+        debug_exception("system_service_start")
+        return jsonify({'ok': False, 'error': str(error)}), 500
+
+
+@app.route('/api/logs', methods=['GET'])
+def activity_logs():
+    from flask import request
+    try:
+        from WinGent.utils import activity_log
+        limit = request.args.get('limit', 300)
+        kind = request.args.get('kind') or None
+        rows = activity_log.read_events(limit=limit, kind=kind)
+        return jsonify({'ok': True, 'events': rows, 'count': len(rows)})
+    except Exception as error:
+        return jsonify({'ok': False, 'events': [], 'error': str(error)}), 500
+
+
+@app.route('/api/logs/clear', methods=['POST'])
+def activity_logs_clear():
+    try:
+        from WinGent.utils import activity_log
+        ok = activity_log.clear_events()
+        if ok:
+            activity_log.log_event("system", action="clear_logs", message="Logs cleared")
+        return jsonify({'ok': ok})
+    except Exception as error:
+        return jsonify({'ok': False, 'error': str(error)}), 500
+
+
 _RAG_DEFAULTS = {'enabled': False, 'chunk_size': 800, 'chunk_overlap': 100, 'static_memory': True}
 
 
@@ -2517,6 +2606,16 @@ def reset_app_data():
         if data.get('confirm') is not True:
             return jsonify({'error': 'confirm: true is required'}), 400
         import shutil
+        # Stop this process's Telegram bot BEFORE clearing its token and
+        # wiping data_root() (its lock file, state) — otherwise the old poller
+        # would stay alive holding a deleted lock and obeying old state
+        # (BUG-052). Guarded: reset must still proceed if Telegram isn't loaded.
+        try:
+            from WinGent.windows.remote_connection.telegram import service as _tg_service
+            _tg_service.stop_bot()
+            _tg_service.clear_runtime_state()
+        except Exception:
+            debug_exception("reset: stop telegram bot")
         keys_to_clear = list(PROVIDER_KEY_MAP.values()) + EXTRA_KEYS + [
             'OPENROUTER_API_KEY', 'PERPLEXITY_API_KEY', 'TOGETHER_API_KEY',
             'CEREBRAS_API_KEY', 'REQUESTY_API_KEY', 'AWS_API_KEY',
@@ -2550,6 +2649,16 @@ def reset_app_data():
                 removed.append(child.name)
             except Exception:
                 debug_exception(f"reset: {child.name}")
+        try:
+            from WinGent.windows.remote_connection.telegram import service as _tg_service
+            _tg_service.clear_runtime_state()
+        except Exception:
+            debug_exception("reset: clear telegram state")
+        try:
+            from WinGent.windows.remote_connection.telegram import view as _tg_view
+            _tg_view.clear_username_cache()
+        except Exception:
+            debug_exception("reset: clear telegram view cache")
         try:
             from WinGent.llm_provider import custom as custom_providers
             custom_providers.clear_model_cache()
@@ -2828,6 +2937,11 @@ def send_milestone_to_frontend(text):
     notes stage. render_notes() also strips the leading 'N. ' — the stream
     draws its own circle bullet."""
     global webview_window
+    try:
+        from WinGent.utils import activity_log
+        activity_log.log_event("milestone", action="progress", message=str(text or ""))
+    except Exception:
+        pass
     if webview_window:
         try:
             entries = md_render_notes(text)
@@ -3105,6 +3219,17 @@ def send_cli_event_to_frontend(event_type, *args):
 def send_shell_status_to_frontend(event, data=None, label=None):
     """Send shell / AppleScript execution status to frontend for terminal animation."""
     global webview_window
+    try:
+        from WinGent.utils import activity_log
+        if event == "start":
+            activity_log.log_event("shell", action="start", message=data or "", label=label or "Shell")
+        elif event == "result":
+            info = data if isinstance(data, dict) else {}
+            activity_log.log_event("shell", action="result",
+                                   message=str(info.get("output") or info.get("error") or ""),
+                                   status=info.get("status", ""), label=label or "Shell")
+    except Exception:
+        pass
     if webview_window:
         try:
             if event == "start":
@@ -3125,6 +3250,11 @@ def send_shell_status_to_frontend(event, data=None, label=None):
 def send_flow_to_frontend(event, payload=None):
     """Drive the run's tool line (window.toolFlow.onFlow, ui/container/tool_line/tool_line.js)."""
     global webview_window
+    try:
+        from WinGent.utils import activity_log
+        activity_log.log_event("flow", action=str(event or ""), message=str(event or ""), payload=payload)
+    except Exception:
+        pass
     if webview_window:
         try:
             ev = str(event).replace("'", "\\'")
@@ -3160,12 +3290,22 @@ def _set_thinking(provider, model, level):
     """The run's thinking level (llm_manager.set_thinking): the chat box's
     Thinking pick for its model, the lowest level that thinks for every other
     model, and for all of them when nothing was picked. A level the model does
-    not list (a page from before a model change) falls back to the lowest."""
+    not list (a page from before a model change) falls back to the lowest.
+    Custom ("Other API") providers also remember the picked level per run."""
     from WinGent.llm_provider.llm_manager import set_thinking
+    chosen = level or None
     try:
-        set_thinking(provider, model, level or None)
+        set_thinking(provider, model, chosen)
     except ValueError:
-        set_thinking(provider, model, None)
+        try:
+            set_thinking(provider, model, None)
+        except Exception:
+            debug_exception("set_thinking fallback")
+    try:
+        from WinGent.llm_provider.custom import service as custom_service
+        custom_service.set_runtime_effort(provider, model, chosen)
+    except Exception:
+        debug_exception("custom set_runtime_effort")
 
 
 def _start_agent_run(data, via=None, hooks=None):
@@ -3177,7 +3317,7 @@ def _start_agent_run(data, via=None, hooks=None):
     send it. hooks: {"text", "cli", "done"}, the caller's own callbacks beside
     the page's (the bot's banner, and its reply to the phone: done(outcome,
     chat session id)). Returns the route's response."""
-    global active_agent_stop_event, active_agent_session_id, _latest_run_id, _run_thread
+    global active_agent_stop_event, active_agent_session_id, _latest_run_id, _run_thread, _active_chat_session_id
 
     try:
         hooks = hooks or {}
@@ -3248,6 +3388,7 @@ def _start_agent_run(data, via=None, hooks=None):
         chat_session_id, prior_history = conversation.start_or_resume(
             req_session_id, task,
             agent_mode=agent_mode_for(run_pkg))
+        _active_chat_session_id = chat_session_id
 
         # ── Memory bar: current memory fullness for the MAIN agent, shown against
         # the fixed 300k budget (MemoryTracker.MEMORY_CAP — headroom for the future
@@ -3296,6 +3437,21 @@ def _start_agent_run(data, via=None, hooks=None):
         active_agent_session_id = str(time.time())   # per-RUN guard
         _latest_run_id = active_agent_session_id
         current_session_id = active_agent_session_id
+
+        # The caller's own ending (the Telegram bot's reply to the phone) must
+        # fire exactly once, even when the run thread dies before reaching its
+        # own finally or while that finally is unwinding (BUG-056).
+        _hooks_done_fired = {"done": False}
+
+        def _fire_hooks_done(outcome_obj):
+            if _hooks_done_fired["done"]:
+                return
+            _hooks_done_fired["done"] = True
+            if hooks.get("done"):
+                try:
+                    hooks["done"](outcome_obj, chat_session_id)
+                except Exception:
+                    debug_exception("run done hook")
 
         def run_agent():
             global _agent_screen_controller
@@ -3388,7 +3544,15 @@ def _start_agent_run(data, via=None, hooks=None):
                             content = todo_path.read_text(encoding='utf-8')
                             if content != last_content:
                                 last_content = content
-                                send_todo_to_frontend(_parse_todo_md(content))
+                                parsed_todo = _parse_todo_md(content)
+                                send_todo_to_frontend(parsed_todo)
+                                try:
+                                    from WinGent.utils import activity_log
+                                    activity_log.log_event("todo", action="update",
+                                                           message=parsed_todo.get("objective", "") or "To-do updated",
+                                                           tasks=parsed_todo.get("tasks", []))
+                                except Exception:
+                                    pass
                     except Exception:
                         debug_exception("monitor_todo")
                     time.sleep(0.3)
@@ -3411,7 +3575,8 @@ def _start_agent_run(data, via=None, hooks=None):
                 if record:
                     recorder = run_recorder.start(
                         webview_window, 'browser' if run_pkg == 'browser' else 'computer',
-                        on_done=_recording_done(current_session_id, chat_session_id))
+                        on_done=_recording_done(current_session_id, chat_session_id,
+                                                on_ready=hooks.get("recording")))
                     if recorder:
                         _run_recorders[current_session_id] = recorder
                         # Stop or New chat came before the recorder was up:
@@ -3492,6 +3657,12 @@ def _start_agent_run(data, via=None, hooks=None):
                     the app closing): the chat then asks it again when opened
                     (chat.js), and the answer is its next request."""
                     global _question
+                    try:
+                        from WinGent.utils import activity_log
+                        activity_log.log_event("question", action=str(tool or "ask"),
+                                               message=str(question or ""), options=list(options or []))
+                    except Exception:
+                        pass
                     # app_exchange (the Mac's Agent screen, mac/controller/view.py). Its first question is an
                     # approval with no command, as push_screen's: its reason with Yes and No, and a Yes said
                     # already in this chat's saved question answers it at once (`take_yes`). Its second has
@@ -3668,16 +3839,22 @@ def _start_agent_run(data, via=None, hooks=None):
                 # Training data: tag this run's episode with the chat it belongs
                 # to, so the follow-up tasks of one chat can be put back together.
                 data_extraction.chat_id = chat_session_id
-                # Active soul: when it differs from the unmodified default prompt,
-                # its text is prepended to the task the agent receives.
+                # Active soul + skills index: the selected soul IS the system
+                # prompt sent to the model (default, edited default or custom),
+                # with a length-capped skills index (name + short description)
+                # appended so the agent can use the right skill automatically.
                 agent_task = task
                 try:
                     from WinGent import souls as soul_store
-                    _soul = soul_store.soul_for_run()
-                    if _soul:
-                        _sid, _sname, _scontent = _soul
-                        agent_task = (f"[Active Soul: {_sname}]\n{_scontent}\n[End Active Soul]\n\n"
-                                      f"Task: {task}")
+                    run_prompt = soul_store.build_run_prompt()
+                    if run_prompt:
+                        try:
+                            agent.system_prompt = run_prompt
+                        except Exception:
+                            # Agents without a writable system_prompt (browser /
+                            # coder): carry the soul at the start of the task.
+                            agent_task = (f"[Active Soul]\n{run_prompt}\n[End Active Soul]\n\n"
+                                          f"Task: {task}")
                 except Exception:
                     debug_exception("active soul")
                 run_outcome = agent.process_request(agent_task)
@@ -3692,6 +3869,17 @@ def _start_agent_run(data, via=None, hooks=None):
             finally:
                 data_extraction.chat_id = None
                 stop_event.set()
+                try:
+                    from WinGent.utils import activity_log
+                    activity_log.log_event(
+                        "run_end", action="end",
+                        message=run_outcome.get("message", "") or "",
+                        status=run_outcome.get("status", "success"),
+                        session_id=chat_session_id, run_id=current_session_id,
+                        mode=agent_mode, task=task,
+                    )
+                except Exception:
+                    pass
                 agent_glow.stop()   # desktop back to normal, whatever happened
                 # This run's Take back is over (a newer run's controller is left alone).
                 if _agent_screen_controller is not None and _agent_screen_controller is getattr(agent, "controller", None):
@@ -3710,6 +3898,9 @@ def _start_agent_run(data, via=None, hooks=None):
                     steps = prior_history.get("assistant_messages")
                     results = prior_history.get("tool_responses")
                 try:
+                    if chat_session_id in _deleted_chat_ids:
+                        _deleted_chat_ids.discard(chat_session_id)
+                        raise RuntimeError("chat deleted while its run was finishing; save skipped")
                     conversation.save_run(
                         chat_session_id,
                         steps,
@@ -3768,11 +3959,7 @@ def _start_agent_run(data, via=None, hooks=None):
 
                 # The caller's own ending (the Telegram bot's reply to the
                 # phone), whatever happened to the run.
-                if hooks.get("done"):
-                    try:
-                        hooks["done"](run_outcome, chat_session_id)
-                    except Exception:
-                        debug_exception("run done hook")
+                _fire_hooks_done(run_outcome)
 
                 # Last, so the video ends on the run's final UI (the done
                 # reply); the tail gives it time to paint.
@@ -3781,7 +3968,38 @@ def _start_agent_run(data, via=None, hooks=None):
                     _run_recorders.pop(current_session_id, None)
                     recorder.stop(tail=2.0)
 
-        thread = threading.Thread(target=run_agent)
+                # WinGent's extension-mode browser runs with the extension-hiding
+                # switch on its own dedicated profile (Edge first). Once the run
+                # is over, close that browser; a dedicated profile is not
+                # relaunched as a normal window (utils/chrome_restore.py).
+                if run_pkg == 'browser' and not headless:
+                    try:
+                        from WinGent.utils.chrome_restore import restore_chrome_extensions
+                        threading.Thread(target=restore_chrome_extensions, daemon=True).start()
+                    except Exception:
+                        debug_exception("chrome restore")
+
+        try:
+            from WinGent.utils import activity_log
+            activity_log.log_event(
+                "run_start", action="start", message=str(task or ""),
+                task=str(task or ""), provider=provider, model=model,
+                mode=agent_mode, os=device_os or None, speed=speed,
+                via=via or "app", session_id=chat_session_id, run_id=current_session_id,
+                control="agent_screen" if agent_screen_run else "full",
+            )
+        except Exception:
+            pass
+        def _run_agent_thread():
+            # Outer try/finally: hooks["done"] fires even if run_agent raises
+            # before its own finally or inside it (BUG-056).
+            try:
+                run_agent()
+            finally:
+                _fire_hooks_done({"status": "error",
+                                  "message": "the run failed to start"})
+
+        thread = threading.Thread(target=_run_agent_thread)
         thread.daemon = True
         thread.start()
         _run_thread = thread
@@ -3811,12 +4029,14 @@ def _start_agent_run(data, via=None, hooks=None):
 
 
 def start_run_from_telegram(task, provider, model, session_id=None, text_callback=None, cli_callback=None,
-                            on_done=None):
+                            on_done=None, on_recording=None):
     """A task from the Telegram bot (remote_connection/telegram/service.py),
     run and shown exactly as a message sent from the chat box, with "sent
     via: Telegram" over it. session_id: the chat to go on with, None for a new
     one. text_callback and cli_callback feed the bot's desktop banner;
-    on_done(outcome, chat session id) is its reply to the phone. Returns
+    on_done(outcome, chat session id) is its reply to the phone;
+    on_recording(folder_or_none, video_path_or_none) gets the finished
+    recording on every completion path (Telegram's video delivery). Returns
     (status code, the response's fields): 'started' with session_id and
     run_id, or 'error' (409 while the app runs another task)."""
     with app.app_context():
@@ -3825,7 +4045,8 @@ def start_run_from_telegram(task, provider, model, session_id=None, text_callbac
             {"provider": provider, "model": model, "task": task, "session_id": session_id or "new",
              "mode": "computer", "os": "thispc", "speed": "quality"},
             via="telegram",
-            hooks={"text": text_callback, "cli": cli_callback, "done": on_done})
+            hooks={"text": text_callback, "cli": cli_callback, "done": on_done,
+                   "recording": on_recording})
     body, code = resp if isinstance(resp, tuple) else (resp, 200)
     return code, body.get_json()
 
@@ -3972,6 +4193,10 @@ def _kill_process_trees(pids) -> None:
             pass
 
 
+_IDLE_CHAT_LOCK = threading.Lock()
+_IDLE_CHAT_GEN = 0
+
+
 def _start_idle_bridge() -> None:
     """The app's own line to the WinGent extension (browser/connector/bridge.rs
     idle_bridge_start), open for as long as the app is, runs or no runs: the
@@ -3980,16 +4205,20 @@ def _start_idle_bridge() -> None:
     whenever the app is open, not only with test.command. On a thread of its
     own: a checkout's first import builds the Rust crate. The thread then
     serves the extension's chat for the app's life (_serve_extension_chats)."""
+    global _IDLE_CHAT_GEN
+    with _IDLE_CHAT_LOCK:
+        _IDLE_CHAT_GEN += 1
+        generation = _IDLE_CHAT_GEN
     try:
         from WinGent.browser.agent import idle_bridge_start
         idle_bridge_start()
     except Exception:
         debug_exception("idle bridge start")
         return
-    _serve_extension_chats()
+    _serve_extension_chats(generation)
 
 
-def _serve_extension_chats() -> None:
+def _serve_extension_chats(generation=None) -> None:
     """The extension's chat panel (WinGentBridge/sidepanel.js): each request
     the app's line took (browser/connector/bridge.rs idle_bridge_requests) is
     answered here (idle_bridge_answer). `models`: the panel's provider and
@@ -4000,9 +4229,9 @@ def _serve_extension_chats() -> None:
     panel's look at its task while it runs and once it ended, and its History:
     the extension's saved chats, and one of them to show again
     (_extension_status). `stop`: the panel's Stop (_extension_stop). A look
-    every quarter second."""
+    every quarter second. Retires when a newer Pair again line replaces it."""
     from WinGent.browser.agent import idle_bridge_requests, idle_bridge_answer
-    while True:
+    while generation is None or generation == _IDLE_CHAT_GEN:
         try:
             for req in idle_bridge_requests():
                 kind = req.get("type")
@@ -5667,6 +5896,47 @@ def shell_kill():
         return jsonify({'error': error_text(e)}), 500
 
 
+def stop_active_run():
+    """Stop the main agent run that is actually live right now.
+
+    Returns {'status': 'stopped'} or {'status': 'no_agent_running'} — the
+    same JSON shape /api/stop-agent has always returned. Liveness comes from
+    the run thread and active run ownership, never from a stale
+    active_agent_stop_event left set by a completed run (BUG-049). Stale stop
+    state is cleared safely when nothing is live.
+    """
+    global active_agent_stop_event, active_agent_session_id
+    run = _run_thread
+    run_alive = bool(run is not None and run.is_alive()
+                     and run is not threading.current_thread())
+    owned = active_agent_session_id is not None
+    if not (run_alive and owned):
+        # Completed/crashed/retired run: clear stale stop state (BUG-049) but
+        # never touch a thread that is still alive (it may still be unwinding).
+        if not run_alive:
+            active_agent_stop_event = None
+            active_agent_session_id = None
+        elif not owned and active_agent_stop_event is not None and not active_agent_stop_event.is_set():
+            active_agent_stop_event.set()
+        return {'status': 'no_agent_running'}
+    if active_agent_stop_event:
+        active_agent_stop_event.set()
+    _stop_run_recording(active_agent_session_id, tail=1.0)
+    active_agent_session_id = None
+    # Kill the Coder run's whole process tree RIGHT NOW. Waiting for
+    # the run to unwind is too late: agent_wait terminates the coder itself
+    # within a second of seeing the stop event, and once that parent is dead
+    # the minions it spawned can no longer be resolved from its pid - they
+    # would keep running and keep burning API calls. Killing here, while the
+    # coder is still alive, takes the minions down with it.
+    try:
+        _kill_process_trees(list(_active_coder_pids))
+        _active_coder_pids.clear()
+    except Exception:
+        debug_exception("stop_active_run tree kill")
+    return {'status': 'stopped'}
+
+
 @app.route('/api/stop-agent', methods=['POST'])
 def stop_agent():
     """Stop the currently running agent.
@@ -5679,24 +5949,7 @@ def stop_agent():
     dropped, so a discarded run can never repaint the run that replaced it.
     Its memory is still saved: save_run runs before that guard in run_agent's
     finally."""
-    global active_agent_stop_event, active_agent_session_id
-    if active_agent_stop_event:
-        active_agent_stop_event.set()
-        _stop_run_recording(active_agent_session_id, tail=1.0)
-        active_agent_session_id = None
-        # Kill the Coder run's whole process tree RIGHT NOW. Waiting for
-        # the run to unwind is too late: agent_wait terminates the coder itself
-        # within a second of seeing the stop event, and once that parent is dead
-        # the minions it spawned can no longer be resolved from its pid - they
-        # would keep running and keep burning API calls. Killing here, while the
-        # coder is still alive, takes the minions down with it.
-        try:
-            _kill_process_trees(list(_active_coder_pids))
-            _active_coder_pids.clear()
-        except Exception:
-            debug_exception("stop_agent tree kill")
-        return jsonify({'status': 'stopped'})
-    return jsonify({'status': 'no_agent_running'})
+    return jsonify(stop_active_run())
 
 
 # The question a Browser run is waiting on (its user_choice / ask_user, see
@@ -5866,13 +6119,194 @@ def _stop_emulator():
         debug_exception("stop emulator")
 
 
+# =============================================================================
+# Settings -> Browser: extension + dedicated browser status
+# =============================================================================
+def _browser_staged_dir():
+    from WinGent import extension_dir
+    return extension_dir()
+
+
+def _browser_extension_id(folder):
+    """Chrome/Edge unpacked-extension id: sha256(path) first 16 bytes as a-p."""
+    import hashlib
+    if sys.platform == "win32":
+        abs_path = os.path.abspath(str(folder))
+        if len(abs_path) >= 2 and abs_path[1] == ":":
+            abs_path = abs_path[0].upper() + abs_path[1:]
+        raw = abs_path.encode("utf-16-le")
+    else:
+        raw = os.path.realpath(str(folder)).encode("utf-8")
+    return "".join(chr(ord("a") + int(c, 16)) for c in hashlib.sha256(raw).hexdigest()[:32])
+
+
+def _browser_binary(kind):
+    """Installed msedge.exe (kind='edge') or chrome.exe (kind='chrome'), else ''."""
+    if sys.platform == "win32":
+        roots = [os.environ.get("ProgramFiles(x86)"), os.environ.get("ProgramFiles"), os.environ.get("LOCALAPPDATA")]
+        rels = (["Microsoft/Edge/Application/msedge.exe"] if kind == "edge"
+                else ["Google/Chrome/Application/chrome.exe", "Chromium/Application/chrome.exe"])
+        for rel in rels:
+            for root in [r for r in roots if r]:
+                p = Path(root) / rel
+                if p.is_file():
+                    return str(p)
+        return ""
+    if sys.platform == "darwin":
+        p = Path("/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge") if kind == "edge" else Path("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
+        return str(p) if p.is_file() else ""
+    import shutil
+    names = ("microsoft-edge", "microsoft-edge-stable") if kind == "edge" else ("google-chrome", "google-chrome-stable", "chromium")
+    for name in names:
+        found = shutil.which(name)
+        if found:
+            return found
+    return ""
+
+
+def _browser_status():
+    """Live-validated Browser settings data.
+
+    Every field comes from a real source: the extension's hello on the app's
+    own line (runtime id/version/user agent), the app line's actual port, and
+    the single extension folder's live manifest. Nothing is guessed from an
+    installed browser binary or a dedicated profile that is not in use.
+    """
+    import re
+    staged = _browser_staged_dir()
+    manifest = {}
+    for name in ("manifest.json", "manifest.template.json"):
+        try:
+            manifest = json.loads((staged / name).read_text(encoding="utf-8"))
+            if isinstance(manifest, dict) and manifest:
+                break
+        except Exception:
+            manifest = {}
+    staged_ready = (staged / "manifest.json").is_file() and (staged / "manifest.template.json").is_file()
+    info = {}
+    try:
+        from WinGent.browser.agent import idle_bridge_info
+        info = idle_bridge_info() or {}
+    except Exception:
+        try:
+            from WinGent.browser.agent import idle_bridge_connected
+            info = {"connected": bool(idle_bridge_connected())}
+        except Exception:
+            info = {}
+    connected = bool(info.get("connected"))
+    port = info.get("port") if isinstance(info.get("port"), int) else 0
+    hello = info.get("extension") if isinstance(info.get("extension"), dict) else {}
+    hello_id = str(hello.get("id") or "")
+    hello_version = str(hello.get("version") or "")
+    hello_name = str(hello.get("name") or "")
+    user_agent = str(hello.get("user_agent") or "")
+    expected_id = _browser_extension_id(staged) if staged.is_dir() else ""
+    id_verified = bool(connected and hello_id and expected_id and hello_id == expected_id)
+    extension_id = hello_id if id_verified else ""
+    extension_version = hello_version if connected and hello_version else ""
+    extension_name = hello_name if connected and hello_name else ""
+    engine = ""
+    engine_path = ""
+    if connected and user_agent:
+        if "Edg/" in user_agent:
+            engine = "Microsoft Edge"
+            engine_path = _browser_binary("edge")
+        elif "Chrome/" in user_agent or "Chromium/" in user_agent:
+            engine = "Google Chrome"
+            engine_path = _browser_binary("chrome")
+        elif "OPR/" in user_agent:
+            engine = "Opera"
+        elif "Firefox/" in user_agent:
+            engine = "Mozilla Firefox"
+        else:
+            engine = "Connected browser"
+        m = re.search(r"(?:Edg|Chrome|Chromium)/([0-9.]+)", user_agent)
+        if m:
+            engine = f"{engine} {m.group(1)}"
+    local_address = "127.0.0.1:%d" % port if port else ""
+    return {
+        "ok": True,
+        "engine": engine if connected else "",
+        "engine_path": engine_path if connected else "",
+        "extension_staged": bool(staged_ready),
+        "extension_connected": connected,
+        "extension_name": extension_name,
+        "extension_version": extension_version,
+        "extension_path": str(staged) if staged.is_dir() else "",
+        "extension_id": extension_id,
+        "extension_id_verified": id_verified,
+        "extension_expected_id": expected_id if staged.is_dir() else "",
+        "local_address": local_address if connected else "",
+        "local_port": port,
+        "browser_user_agent": user_agent if connected else "",
+        "manifest_name": str(manifest.get("name") or ""),
+        "manifest_version": str(manifest.get("version_name") or manifest.get("version") or ""),
+    }
+
+@app.route('/api/browser/status', methods=['GET'])
+def browser_status_route():
+    try:
+        return jsonify(_browser_status())
+    except Exception as error:
+        debug_exception("browser_status_route")
+        return jsonify({'ok': False, 'error': str(error)}), 500
+
+
+@app.route('/api/browser/pair', methods=['POST'])
+def browser_pair_route():
+    """Restage WinGentBridge and refresh the app's idle bridge line."""
+    try:
+        try:
+            from WinGent.agent_native.browser import stage_bridge as _restage_bridge
+            _restage_bridge()
+        except Exception:
+            pass
+        try:
+            from WinGent.browser.agent import idle_bridge_stop
+            idle_bridge_stop()
+        except Exception:
+            pass
+        threading.Thread(target=_start_idle_bridge, daemon=True).start()
+        deadline = time.time() + 1.5
+        status = _browser_status()
+        while not status.get('extension_connected') and time.time() < deadline:
+            time.sleep(0.15)
+            status = _browser_status()
+        return jsonify(status)
+    except Exception as error:
+        debug_exception("browser_pair_route")
+        return jsonify({'ok': False, 'error': str(error)}), 500
+
+
+@app.route('/api/browser/open-folder', methods=['POST'])
+def browser_open_folder_route():
+    try:
+        try:
+            from WinGent.agent_native.browser import stage_bridge as _restage_bridge
+            _restage_bridge()
+        except Exception:
+            pass
+        folder = _browser_staged_dir()
+        folder.mkdir(parents=True, exist_ok=True)
+        if sys.platform == "win32":
+            os.startfile(str(folder))
+        elif sys.platform == "darwin":
+            subprocess.Popen(["open", str(folder)])
+        else:
+            subprocess.Popen(["xdg-open", str(folder)])
+        return jsonify({'ok': True, 'path': str(folder)})
+    except Exception as error:
+        debug_exception("browser_open_folder_route")
+        return jsonify({'ok': False, 'error': str(error)}), 500
+
+
 @app.route('/api/open-github', methods=['POST'])
 def open_github():
     """Open the project's GitHub repo in the SYSTEM browser (a plain link would
     navigate the pywebview window itself). Fixed URL — no arbitrary-URL opener."""
     try:
         import webbrowser
-        webbrowser.open("https://github.com/ComputerUseAgent/WinGent")
+        webbrowser.open("https://github.com/RishuBurnwal/WinGent")
         return jsonify({'status': 'ok'})
     except Exception:
         debug_exception("open_github")
@@ -6268,11 +6702,33 @@ def get_chat(chat_id):
         return jsonify({'error': 'Failed'}), 500
 
 
+def _purge_chat(chat_id):
+    """Delete a chat and make sure its memory is gone: if its run is still
+    going, stop it and remember the id so its late save is skipped."""
+    global active_agent_session_id, _active_chat_session_id
+    cid = str(chat_id or "").strip()
+    if not cid:
+        return False
+    if not cid.startswith("_"):
+        _deleted_chat_ids.add(cid)
+        if len(_deleted_chat_ids) > 100:
+            for stale in list(_deleted_chat_ids)[:50]:
+                _deleted_chat_ids.discard(stale)
+    if _active_chat_session_id == cid:
+        if active_agent_stop_event is not None:
+            active_agent_stop_event.set()
+        active_agent_session_id = None
+        _active_chat_session_id = None
+    removed = conversation.delete_session(cid)
+    return removed
+
+
 @app.route('/api/chats/<chat_id>', methods=['DELETE'])
 def delete_chat(chat_id):
-    """Delete a saved chat session (folder + index entry). Idempotent."""
+    """Delete a saved chat session (folder + index entry). Idempotent. Stops a
+    run that belongs to that chat so it cannot keep working from its memory."""
     try:
-        conversation.delete_session(chat_id)
+        _purge_chat(chat_id)
         return jsonify({'status': 'deleted'})
     except Exception:
         debug_exception("delete_chat")

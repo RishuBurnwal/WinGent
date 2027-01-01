@@ -13,6 +13,7 @@
     }
   },
   "permissions": [
+    "alarms",
     "scripting",
     "tabs",
     "webNavigation",

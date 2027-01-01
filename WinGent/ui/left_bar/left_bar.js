@@ -199,6 +199,158 @@
         cover.insertBefore(copy, cover.firstChild);
     }
 
+    // Activity Logs panel: opened from the sidebar Logs button or the collapsed rail.
+    var logsTimer = null;
+    function escHtml(value) {
+        return String(value == null ? '' : value)
+            .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+    function fmtLogTime(ev) {
+        try { return new Date((ev.ts || 0) * 1000).toLocaleTimeString(); }
+        catch (e) { return ev.iso || ''; }
+    }
+    function logMeta(ev) {
+        var bits = [];
+        if (ev.status) bits.push('status: ' + ev.status);
+        if (ev.provider || ev.model) bits.push([ev.provider, ev.model].filter(Boolean).join(' / '));
+        if (ev.mode) bits.push('mode: ' + ev.mode);
+        if (ev.action_data) bits.push(JSON.stringify(ev.action_data));
+        else if (ev.result && Object.keys(ev.result).length) bits.push(JSON.stringify(ev.result));
+        else if (ev.payload) bits.push(JSON.stringify(ev.payload));
+        else if (ev.actions) bits.push('actions: ' + ev.actions.map(function (a) { return a && a.type; }).join(', '));
+        else if (ev.tasks) bits.push(JSON.stringify(ev.tasks));
+        else if (ev.options && ev.options.length) bits.push('options: ' + ev.options.join(' | '));
+        var text = bits.join(' · ');
+        return text.length > 500 ? text.slice(0, 500) + '…' : text;
+    }
+    function renderLogs(events) {
+        var list = document.getElementById('logsList');
+        if (!list) return;
+        var count = document.getElementById('logsCount');
+        if (count) count.textContent = events.length + ' event' + (events.length === 1 ? '' : 's');
+        if (!events.length) {
+            list.innerHTML = '<div class="logs-empty">No activity logged yet.</div>';
+            return;
+        }
+        list.innerHTML = events.slice().reverse().map(function (ev) {
+            var meta = logMeta(ev);
+            return '<div class="logs-row">' +
+                '<div class="logs-row-head"><span>' + escHtml(fmtLogTime(ev)) + '</span>' +
+                '<span class="logs-badge">' + escHtml(ev.kind || 'event') + '</span>' +
+                (ev.action ? '<span class="logs-action">' + escHtml(ev.action) + '</span>' : '') +
+                '</div>' +
+                '<div class="logs-msg">' + escHtml(ev.message || '') + '</div>' +
+                (meta ? '<div class="logs-meta">' + escHtml(meta) + '</div>' : '') +
+                '</div>';
+        }).join('');
+    }
+    function loadLogs() {
+        return fetch('/api/logs?limit=300')
+            .then(function (r) { return r.json(); })
+            .then(function (data) { renderLogs((data && data.events) || []); })
+            .catch(function () { /* non-fatal */ });
+    }
+    function openLogsPanel() {
+        var overlay = document.getElementById('logsOverlay');
+        if (!overlay) return;
+        overlay.hidden = false;
+        loadLogs();
+        if (!logsTimer) logsTimer = setInterval(loadLogs, 2000);
+    }
+    function closeLogsPanel() {
+        var overlay = document.getElementById('logsOverlay');
+        if (overlay) overlay.hidden = true;
+        if (logsTimer) { clearInterval(logsTimer); logsTimer = null; }
+    }
+    function wireLogsPanel() {
+        var openBtn = document.getElementById('sidebarLogsBtn');
+        if (openBtn) openBtn.addEventListener('click', openLogsPanel);
+        var closeBtn = document.getElementById('logsCloseBtn');
+        if (closeBtn) closeBtn.addEventListener('click', closeLogsPanel);
+        var refreshBtn = document.getElementById('logsRefreshBtn');
+        if (refreshBtn) refreshBtn.addEventListener('click', loadLogs);
+        var clearBtn = document.getElementById('logsClearBtn');
+        if (clearBtn) clearBtn.addEventListener('click', function () {
+            fetch('/api/logs/clear', { method: 'POST' }).then(loadLogs).catch(function () {});
+        });
+        var overlay = document.getElementById('logsOverlay');
+        if (overlay) overlay.addEventListener('click', function (event) {
+            if (event.target === overlay) closeLogsPanel();
+        });
+        document.addEventListener('keydown', function (event) {
+            if (event.key === 'Escape') closeLogsPanel();
+        });
+        var rail = document.getElementById('leftBarRail');
+        if (rail && !rail.querySelector('.logs-rail-btn')) {
+            var btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'rail-btn logs-rail-btn';
+            btn.title = 'Activity Logs';
+            btn.setAttribute('aria-label', 'Activity Logs');
+            btn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10" /></svg>';
+            btn.addEventListener('click', openLogsPanel);
+            rail.appendChild(btn);
+        }
+    }
+
+    // System services card in Settings -> Remote Control.
+    function loadServices() {
+        var statusEl = document.getElementById('serviceStatusLine');
+        var select = document.getElementById('serviceSelect');
+        var input = document.getElementById('serviceSearchInput');
+        if (!select) return;
+        var q = input ? input.value.trim() : '';
+        if (statusEl) statusEl.textContent = 'Inspecting Windows services…';
+        fetch('/api/system/services?limit=100&q=' + encodeURIComponent(q))
+            .then(function (r) { return r.json(); })
+            .then(function (data) {
+                var rows = (data && data.services) || [];
+                select.innerHTML = rows.map(function (s) {
+                    return '<option value="' + escHtml(s.name) + '">' + escHtml(s.name) + ' — ' + escHtml(s.display_name || '') + ' (' + escHtml(s.status || '') + ')</option>';
+                }).join('');
+                var running = rows.filter(function (s) { return s.running; }).length;
+                if (statusEl) {
+                    statusEl.textContent = data && data.ok
+                        ? rows.length + ' service(s) found · ' + running + ' running' + (data.admin ? '' : ' · run as administrator to start protected services')
+                        : ((data && data.error) || 'Could not inspect services');
+                }
+            })
+            .catch(function () { if (statusEl) statusEl.textContent = 'Could not inspect services'; });
+    }
+    function startService(name) {
+        var statusEl = document.getElementById('serviceStatusLine');
+        name = (name || '').trim();
+        if (!name) { if (statusEl) statusEl.textContent = 'Pick a service first.'; return; }
+        if (statusEl) statusEl.textContent = 'Starting ' + name + '…';
+        fetch('/api/system/services/start', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: name })
+        }).then(function (r) { return r.json().then(function (d) { return { ok: r.ok, data: d }; }); })
+            .then(function (res) {
+                var d = res.data || {};
+                if (statusEl) statusEl.textContent = d.ok ? ('Started ' + name + (d.service && d.service.status ? ' (' + d.service.status + ')' : '') + '.') : ('Could not start ' + name + ': ' + (d.error || 'unknown error'));
+                if (window.showToast) window.showToast(d.ok ? ('Service started: ' + name) : (d.error || ('Could not start ' + name)));
+                loadServices();
+            })
+            .catch(function () { if (statusEl) statusEl.textContent = 'Could not start ' + name; });
+    }
+    function wireServiceControls() {
+        var refresh = document.getElementById('serviceRefreshBtn');
+        if (refresh) refresh.addEventListener('click', loadServices);
+        var find = document.getElementById('serviceSearchBtn');
+        if (find) find.addEventListener('click', loadServices);
+        var input = document.getElementById('serviceSearchInput');
+        if (input) input.addEventListener('keydown', function (event) { if (event.key === 'Enter') { event.preventDefault(); loadServices(); } });
+        var start = document.getElementById('serviceStartBtn');
+        if (start) start.addEventListener('click', function () {
+            var select = document.getElementById('serviceSelect');
+            startService(select ? select.value : '');
+        });
+        var ts = document.getElementById('serviceTailscaleOnBtn');
+        if (ts) ts.addEventListener('click', function () { startService('Tailscale'); });
+        loadServices();
+    }
+
     // Once, a moment after DOMContentLoaded: when the bar's fetched markup
     // used to arrive, so everything keeps its order.
     var wired = false;
@@ -214,6 +366,8 @@
         cornerCopy(bar);
         wireGithubLink();
         wireMcpToggle();
+        wireLogsPanel();
+        wireServiceControls();
         revealWhenReady(bar);
     }
 

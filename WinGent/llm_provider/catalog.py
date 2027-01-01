@@ -170,186 +170,8 @@ def all_selected():
         return _read_selection()
 
 
-# ---------------------------------------------------------------------------
-# Custom (non-default) user models per provider: WinGent_data/custom_models.json
-# { "<provider>": [{ "id": "api-model-id", "display_name": "shown name" }] }
-# Fixed providers and live API-fetched models stay protected; only rows listed
-# here get Edit / Rename / Delete in Settings.
-# ---------------------------------------------------------------------------
-
-def custom_models_file():
-    return data_root() / "custom_models.json"
-
-
-def _read_custom_models():
-    path = custom_models_file()
-    if not path.exists():
-        return {}
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except Exception:
-        return {}
-    if not isinstance(data, dict):
-        return {}
-    out = {}
-    for pid, items in data.items():
-        if not isinstance(items, list):
-            continue
-        rows = []
-        for item in items:
-            if not isinstance(item, dict):
-                continue
-            mid = str(item.get("id") or "").strip()
-            if not mid:
-                continue
-            rows.append({"id": mid, "display_name": str(item.get("display_name") or mid)})
-        if rows:
-            out[str(pid)] = rows
-    return out
-
-
-def _write_custom_models(data):
-    path = custom_models_file()
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_name(path.name + ".tmp")
-    tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
-    os.replace(tmp, path)
-
-
-def _require_provider(provider_id):
-    pid = str(provider_id or "").strip()
-    if not pid:
-        raise ValueError("provider is required")
-    if pid in FIXED_PROVIDERS:
-        return pid
-    from . import custom as custom_providers
-    if custom_providers.get_provider(pid) is None:
-        raise ValueError("Unknown provider")
-    return pid
-
-
-def get_custom_models(provider_id):
-    """User-added non-default models saved for a provider."""
-    with _lock:
-        return [dict(m) for m in _read_custom_models().get(str(provider_id), [])]
-
-
-def get_custom_model(provider_id, model_id):
-    """One saved custom model row, or None."""
-    mid = str(model_id or "").strip()
-    if not mid:
-        return None
-    for m in get_custom_models(provider_id):
-        if m["id"] == mid:
-            return m
-    return None
-
-
-def save_custom_model(provider, model_id, display_name=None, old_id=None):
-    """Add a custom model, or edit an existing custom model (old_id -> model_id).
-    A newly added model is ticked automatically when the provider already has
-    an explicit selection saved."""
-    pid = _require_provider(provider)
-    mid = str(model_id or "").strip()
-    if not mid:
-        raise ValueError("Model ID is required")
-    if len(mid) > 200:
-        raise ValueError("Model ID is too long")
-    if any(c.isspace() for c in mid):
-        raise ValueError("Model ID cannot contain spaces")
-    name = str(display_name or "").strip() or mid
-    if len(name) > 120:
-        raise ValueError("Display name is too long")
-    old = str(old_id or "").strip()
-    added = False
-    with _lock:
-        data = _read_custom_models()
-        rows = [dict(r) for r in data.get(pid, [])]
-        if old and old != mid:
-            if any(r["id"] == mid for r in rows):
-                raise ValueError("Another custom model already uses this ID")
-            hit = next((r for r in rows if r["id"] == old), None)
-            if hit is None:
-                raise ValueError("Custom model to edit was not found")
-            hit["id"] = mid
-            hit["display_name"] = name
-            sel = _read_selection()
-            if pid in sel and old in sel[pid]:
-                sel[pid] = [mid if x == old else x for x in sel[pid]]
-                _write_selection(sel)
-        else:
-            hit = next((r for r in rows if r["id"] == mid), None)
-            if hit is not None:
-                hit["display_name"] = name
-            else:
-                rows.append({"id": mid, "display_name": name})
-                added = True
-        data[pid] = rows
-        _write_custom_models(data)
-        if added:
-            sel = _read_selection()
-            if pid in sel and mid not in sel[pid]:
-                sel[pid].append(mid)
-                _write_selection(sel)
-    with _lock:
-        _cache.pop(pid, None)
-    return {"id": mid, "display_name": name}
-
-
-def rename_custom_model(provider, model_id, display_name):
-    """Change a custom model's display name (its API id stays the same)."""
-    pid = _require_provider(provider)
-    mid = str(model_id or "").strip()
-    name = str(display_name or "").strip()
-    if not mid:
-        raise ValueError("Model ID is required")
-    if not name:
-        raise ValueError("Display name is required")
-    if len(name) > 120:
-        raise ValueError("Display name is too long")
-    with _lock:
-        data = _read_custom_models()
-        rows = [dict(r) for r in data.get(pid, [])]
-        hit = next((r for r in rows if r["id"] == mid), None)
-        if hit is None:
-            raise ValueError("Custom model not found")
-        hit["display_name"] = name
-        data[pid] = rows
-        _write_custom_models(data)
-    with _lock:
-        _cache.pop(pid, None)
-    return {"id": mid, "display_name": name}
-
-
-def delete_custom_model(provider, model_id):
-    """Remove a custom model and its entry from the saved selection."""
-    pid = _require_provider(provider)
-    mid = str(model_id or "").strip()
-    if not mid:
-        raise ValueError("Model ID is required")
-    with _lock:
-        data = _read_custom_models()
-        rows = [r for r in data.get(pid, []) if r.get("id") != mid]
-        if rows:
-            data[pid] = rows
-        else:
-            data.pop(pid, None)
-        _write_custom_models(data)
-        sel = _read_selection()
-        if pid in sel:
-            remaining = [x for x in sel[pid] if x != mid]
-            if remaining:
-                sel[pid] = remaining
-            else:
-                sel.pop(pid, None)
-            _write_selection(sel)
-    with _lock:
-        _cache.pop(pid, None)
-    return True
-
-
 def clear_provider_state(provider_id):
-    """Drop a deleted custom provider's selection and custom models."""
+    """Drop a deleted custom provider's saved selection."""
     pid = str(provider_id or "").strip()
     if not pid:
         return
@@ -358,57 +180,19 @@ def clear_provider_state(provider_id):
         if pid in sel:
             sel.pop(pid, None)
             _write_selection(sel)
-        data = _read_custom_models()
-        if pid in data:
-            data.pop(pid, None)
-            _write_custom_models(data)
         _cache.pop(pid, None)
-
-
-def _with_custom_models(provider_id, models):
-    """Live models marked default (custom=False) + user-added custom models.
-    A custom row sharing a live model id overrides its display name and is
-    marked custom so it gets Edit/Rename/Delete."""
-    live = []
-    for m in models or []:
-        if not isinstance(m, dict):
-            continue
-        entry = dict(m)
-        entry["custom"] = False
-        live.append(entry)
-    by_id = {str(m.get("id")): m for m in live}
-    for c in get_custom_models(provider_id):
-        mid = c["id"]
-        if mid in by_id:
-            by_id[mid]["custom"] = True
-            by_id[mid]["display_name"] = c["display_name"]
-        else:
-            entry = {"id": mid, "display_name": c["display_name"], "custom": True}
-            live.append(entry)
-            by_id[mid] = entry
-    return live
 
 
 def filter_models(provider_id, models):
     """Only the selected models for this provider (all when none are saved)."""
     sel = get_selected(provider_id)
     if sel is None:
-        return _with_custom_models(provider_id, list(models or []))
+        return [dict(m) for m in (models or []) if isinstance(m, dict)]
     by_id = {str(m.get("id")): m for m in (models or []) if isinstance(m, dict)}
-    custom_by_id = {m["id"]: m for m in get_custom_models(provider_id)}
     out = []
     for mid in sel:
         m = by_id.get(mid)
-        if m is not None:
-            entry = dict(m)
-        elif mid in custom_by_id:
-            entry = {"id": mid, "display_name": custom_by_id[mid]["display_name"]}
-        else:
-            entry = {"id": mid, "display_name": mid}
-        if mid in custom_by_id:
-            entry["custom"] = True
-            entry["display_name"] = custom_by_id[mid]["display_name"] or entry.get("display_name") or mid
-        out.append(entry)
+        out.append(dict(m) if m is not None else {"id": mid, "display_name": mid})
     return out
 
 
@@ -497,15 +281,13 @@ def _http_list(provider_id, key, timeout):
 
 
 def fetch_models(provider_id, force=False, timeout=8.0):
-    """Fetch (or read the cached) live model list for a fixed or custom provider,
-    merged with the user's saved custom models.
+    """Fetch (or read the cached) live model list for a fixed or custom provider.
 
-    Never fakes a list: the default models come from the provider's own /models
-    endpoint. Returns {provider, models, source, error}: source is 'api' (just
-    fetched live), 'cache' (a live list fetched in the last 120 s), 'custom'
-    (the live list was unavailable, but saved custom models exist) or 'none'
-    (empty list — error says why: no key, HTTP error, ...). Failed calls are not
-    cached, so the next try asks the API again.
+    Never fakes a list: models come from the provider's own /models endpoint.
+    Returns {provider, models, source, error}: source is 'api' (just fetched
+    live), 'cache' (a live list fetched in the last 120 s) or 'none' (empty
+    list — error says why: no key, HTTP error, ...). Failed calls are not cached,
+    so the next try asks the API again.
     """
     pid = str(provider_id or "").strip()
     now = time.time()
@@ -513,8 +295,7 @@ def fetch_models(provider_id, force=False, timeout=8.0):
         with _lock:
             hit = _cache.get(pid)
         if hit and now - hit[0] < MODEL_LIST_TTL:
-            return {**hit[1], "models": _with_custom_models(pid, hit[1].get("models")),
-                    "source": "cache"}
+            return {**hit[1], "source": "cache"}
 
     if pid not in FIXED_PROVIDERS:
         try:
@@ -523,46 +304,35 @@ def fetch_models(provider_id, force=False, timeout=8.0):
             if not cfg:
                 return {"provider": pid, "models": [], "source": "none", "error": "Unknown provider"}
             key = custom_providers.api_key_for(cfg)
-            saved_custom = _with_custom_models(pid, [])
             if not key:
-                if saved_custom:
-                    return {"provider": pid, "models": saved_custom, "source": "custom", "error": ""}
                 return {"provider": pid, "models": [], "source": "none", "error": "Add the API key first"}
             try:
                 models = custom_providers.discover_models(cfg, timeout=timeout)
             except Exception as e:
-                if saved_custom:
-                    return {"provider": pid, "models": saved_custom, "source": "custom", "error": ""}
                 return {"provider": pid, "models": [], "source": "none", "error": str(e)}
-            if not models and not saved_custom:
+            if not models:
                 return {"provider": pid, "models": [], "source": "none", "error": "The API did not list any models"}
             result = {"provider": pid, "models": models, "source": "api", "error": ""}
             custom_providers._models_cache[pid] = (now, list(models))
             with _lock:
                 _cache[pid] = (now, result)
-            return {**result, "models": _with_custom_models(pid, models)}
+            return result
         except Exception as e:
-            return {"provider": pid, "models": _with_custom_models(pid, []), "source": "none", "error": str(e)}
+            return {"provider": pid, "models": [], "source": "none", "error": str(e)}
 
     key = fixed_api_key(pid)
     if not key:
-        saved_custom = _with_custom_models(pid, [])
-        if saved_custom:
-            return {"provider": pid, "models": saved_custom, "source": "custom", "error": ""}
         return {"provider": pid, "models": [], "source": "none", "error": "Add the API key first"}
     try:
         models = _http_list(pid, key, timeout)
     except Exception as e:
-        saved_custom = _with_custom_models(pid, [])
-        if saved_custom:
-            return {"provider": pid, "models": saved_custom, "source": "custom", "error": str(e)}
         return {"provider": pid, "models": [], "source": "none", "error": str(e)}
-    if not models and not get_custom_models(pid):
+    if not models:
         return {"provider": pid, "models": [], "source": "none", "error": "The API did not list any models"}
     result = {"provider": pid, "models": models, "source": "api", "error": ""}
     with _lock:
         _cache[pid] = (now, result)
-    return {**result, "models": _with_custom_models(pid, models)}
+    return result
 
 
 def available_models(provider_id, force=False):

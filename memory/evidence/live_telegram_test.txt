@@ -1,0 +1,22 @@
+LIVE TELEGRAM TEST — 2026-12-31 20:14:42
+config present: token=True owner_chat_id=True
+PASS .env has TELEGRAM_BOT_TOKEN and TELEGRAM_OWNER_CHAT_ID
+app /api/telegram/status -> {"bot_username": "RishuAutoCuaBot", "connected": true, "pair_code": null}
+PASS running app reports Telegram connected with bot username :: RishuAutoCuaBot
+PASS running app log shows Telegram polling loop is live
+getMe -> username=@RishuAutoCuaBot id=9117376216 is_bot=True
+PASS Bot API getMe succeeds :: RishuAutoCuaBot
+getWebhookInfo -> url_set=False pending_update_count=0
+PASS no webhook set (polling mode usable)
+owner /start sent: [{"kind": "message", "chat_id": 9040377009, "message_id": 31, "text_preview": "\ud83d\udfe2 WinGent online at 20:14:46\nProviders: (none configured)"}, {"kind": "message", "chat_id": 9040377009, "message_id": 32, "text_preview": "\u26a0\ufe0f No provider API keys found. Add at least one (e.g. OPENROUTER_API_KEY=\u2026) to t"}]
+PASS owner /start delivered a real Telegram reply (message_id) :: [{'kind': 'message', 'chat_id': 9040377009, 'message_id': 31, 'text_preview': '🟢 WinGent online at 20:14:46\nProviders: (none configured)'}, {'kind': 'message', 'chat_id': 9040377009, 'message_id': 32, 'text_preview': '⚠️ No provider API keys found. Add at least one (e.g. OPENROUTER_API_KEY=…) to t'}]
+PASS non-owner update is ignored (no Telegram send)
+owner /reset sent: [{"kind": "message", "chat_id": 9040377009, "message_id": 33, "text_preview": "\ud83d\udd04 Reset. Previous session memory cleared. Send any message to pick a provider ag"}]
+PASS owner /reset delivered a real Telegram reply (message_id) :: [{'kind': 'message', 'chat_id': 9040377009, 'message_id': 33, 'text_preview': '🔄 Reset. Previous session memory cleared. Send any message to pick a provider ag'}]
+owner /remote show sent: [{"kind": "photo", "chat_id": true, "message_id": 34, "photo": true, "caption_preview": "\ud83c\udf10 WinGent Remote Access\n\nOpen this link or scan the QR code:"}]
+PASS owner /remote show delivered a real QR photo message :: [{'kind': 'photo', 'chat_id': 9040377009, 'message_id': 34, 'photo': True, 'caption_preview': '🌐 WinGent Remote Access\n\nOpen this link or scan the QR code:'}]
+registered commands: ['remote', 'reset', 'start']
+PASS handlers registered: start, reset, remote, callback, text :: ['remote', 'reset', 'start'] handlers=5
+
+SUMMARY 10/10 passed
+LIVE_TELEGRAM: ALL_OK

@@ -1,0 +1,199 @@
+LIVE ATTACH-PRIMARY CHROME MODE RUN — 2027-01-01 00:59:44
+mock OpenAI server listening on 127.0.0.1:8787
+
+--- BEFORE ---
+MAIN 24736 :: "C:\Program Files\Google\Chrome\Application\chrome.exe"
+EXTENSION_RENDERER_COUNT=2
+TAKEN_BY_WINGENT_COUNT=0
+PREF_EXTENSION_ENTRIES=42
+  EXT admccjkmockfdflocgggjfgdacdodkdf location=5 state= path=C:\Program Files\Google\Chrome\Application\153.0.8010.53\resources\glic_extension
+  EXT ahfgeienlihckogmohjhadlkjgocpleb location=5 state= path=C:\Program Files\Google\Chrome\Application\143.0.7499.110\resources\web_store
+  EXT ajkhmmldknmfjnmeedkbkkojgobmljda location=1 state= path=ajkhmmldknmfjnmeedkbkkojgobmljda\1.5.9_0
+  EXT bebgeeflekpiljkjbafcflpnalnpfnlf location= state= path=
+  EXT bhbcbkonalnjkflmdkdodieehnmmeknp location= state= path=
+  EXT bhmoekbeakkmhaakojecgmnaomcepboa location=4 state= path=C:\Users\rishu\AppData\Local\MonkeyCode\browser-extension
+  EXT bmjfeaainbhhalaobojkmagmeneeennc location= state= path=
+  EXT cecngibhkljoiafhjfmcgbmikfogdiko location= state= path=
+  EXT ddkjiahejlhfcafbddmgiahcphecmpfh location=1 state= path=ddkjiahejlhfcafbddmgiahcphecmpfh\2026.1228.1533_0
+  EXT dgdelbjijbkahooafjfnonijppnffhmd location= state= path=
+  EXT dnolinbkicmedadaigcedkmndcpahmml location= state= path=
+  EXT eiaeiblijfjekdanodkjadfinkhbfgcd location= state= path=
+  EXT ejoleppdfgjdndddcjoehopknmlglojp location=6 state= path=ejoleppdfgjdndddcjoehopknmlglojp\0.6.1_0
+  EXT fignfifoniblkonapihmkfakmlgkbkcf location=5 state= path=C:\Program Files\Google\Chrome\Application\143.0.7499.110\resources\network_speech_synthesis/mv3
+  EXT fjoaledfpmneenckfbpdfhkmimnjocfa location= state= path=
+  EXT geplbbbmdpmdodfmohpikfacgkfpkhec location= state= path=
+  EXT ghbmnnjooekpmoecnnnilnnbdlolhkhi location= state= path=
+  EXT ghmjabpbfkjopkcidbgkcaednmkigbco location=8 state= path=C:\Users\rishu\.AutoCua\AutoCuaBridge
+  EXT gighmmpiobklfepjocnamgkkbiglidom location=1 state= path=gighmmpiobklfepjocnamgkkbiglidom\6.58.2_0
+  EXT ginpbkfigcoaokgflihfhhmglmbchinc location= state= path=
+  EXT gjjabgpgjpampikjhjpfhneeoapjbjaf location=5 state= path=C:\Users\rishu\AppData\Local\Google\Chrome\User Data\WasmTtsEngine\20261110.1
+  EXT gppongmhjkpfnbhagpmjfkannfbllamg location= state= path=
+  EXT hlkenndednhfkekhgcdicdfddnkalmdm location=1 state= path=hlkenndednhfkekhgcdicdfddnkalmdm\1.13.0_0
+  EXT ihcjicgdanjaechkgeegckofjjedodee location= state= path=
+  EXT inmabjpgpdocdedjbdiiphkjgjanmech location= state= path=
+  EXT inomeogfingihgjfjlpeplalcfajhgai location=1 state= path=inomeogfingihgjfjlpeplalcfajhgai\2.5_0
+  EXT ipfcebkfhpkjeikaammlkcnalknjahmh location= state= path=
+  EXT jnhgnonknehpejjnehehllkliplmbmhn location= state= path=
+  EXT jplgfhpmjnbigmhklmmbgecoobifkmpa location=1 state= path=jplgfhpmjnbigmhklmmbgecoobifkmpa\1.3.17_0
+  EXT kehafhfdnkhdgbnpeofmhmbibmpnjaof location=1 state= path=kehafhfdnkhdgbnpeofmhmbibmpnjaof\8.13_0
+  EXT kijmncepdjeabghcjppndcgbogkfhbje location= state= path=
+  EXT majdfhpaihoncoakbjgbdhglocklcgno location= state= path=
+  EXT mcfanhenfbmjakpnokkkhoidceeobigf location= state= path=
+  EXT meinnkhelblibcfmlecepkgflpencgka location= state= path=
+  EXT mhjfbmdgcfjbbpaeojofohoefgiehjai location=5 state= path=C:\Program Files\Google\Chrome\Application\143.0.7499.110\resources\pdf
+  EXT ngeoeefidomejcdhiecidpaalfoekjbh location= state= path=
+  EXT ngpampappnmepgilojfohadhhmbhlaek location= state= path=
+  EXT nkbihfbeogaeaoehlefnkodbefgpgknn location=1 state= path=nkbihfbeogaeaoehlefnkodbefgpgknn\13.61.1.0_0
+  EXT nkeimhogjdpnpccoofpliimaahmaaome location=5 state= path=C:\Program Files\Google\Chrome\Application\155.0.8059.39\resources\hangout_services
+  EXT nmmhkkegccagdldgiimedpiccmgmieda location=10 state= path=nmmhkkegccagdldgiimedpiccmgmieda\1.0.0.6_0
+  EXT ojkchikaholjmcnefhjlbohackpeeknd location= state= path=
+  EXT olpplbfbjlmdbgchkfedcnknkadjcici location=8 state= path=C:\Users\rishu\.WinGent\WinGentBridge
+CHROME_WINDOWS=5
+  WINDOW Freebuff: One free AI for everything
+  WINDOW chrome-extension://olpplbfbjlmdbgchkfedcnknkadjcici/wake.html - Google Chrome
+  WINDOW TeamLogger (3.19.41)
+  WINDOW Anton Keleberda (IT) (DM) - Blossom Flowers - Slack
+  WINDOW Mico - Task Escalation Manager - Blossom Flowers
+PASS before: no Chrome taken by WinGent
+PASS before: the person's normal Chrome is running :: [24736]
+
+starting live browser run: custom_253af139 gpt-4o task= Report the page title in one line.
+POST /api/start-agent -> 200 {"control": "full", "run_id": "1798745385.3212943", "session_id": "chat_1a2cd94695a", "status": "started"}
+PASS browser run started :: {'control': 'full', 'run_id': '1798745385.3212943', 'session_id': 'chat_1a2cd94695a', 'status': 'started'}
+
+--- DURING RUN (WinGent-taken dedicated fallback Chrome) ---
+MAIN 24736 :: "C:\Program Files\Google\Chrome\Application\chrome.exe"
+MAIN 25960 :: "C:\Program Files\Google\Chrome\Application\chrome.exe" --user-data-dir=C:\Users\rishu\Desktop\AutoCua-main\WinGent_data\browser_profiles\wingent\chrome --no-first-run --no-default-browser-check --disable-extensions-except=C:\Users\rishu\.WinGent\WinGentBridge --disable-features=SkiaGraphite,DisableDisableExtensionsExceptCommandLineSwitch
+EXTENSION_RENDERER_COUNT=6
+TAKEN_BY_WINGENT_COUNT=1
+PREF_EXTENSION_ENTRIES=42
+  EXT admccjkmockfdflocgggjfgdacdodkdf location=5 state= path=C:\Program Files\Google\Chrome\Application\153.0.8010.53\resources\glic_extension
+  EXT ahfgeienlihckogmohjhadlkjgocpleb location=5 state= path=C:\Program Files\Google\Chrome\Application\143.0.7499.110\resources\web_store
+  EXT ajkhmmldknmfjnmeedkbkkojgobmljda location=1 state= path=ajkhmmldknmfjnmeedkbkkojgobmljda\1.5.9_0
+  EXT bebgeeflekpiljkjbafcflpnalnpfnlf location= state= path=
+  EXT bhbcbkonalnjkflmdkdodieehnmmeknp location= state= path=
+  EXT bhmoekbeakkmhaakojecgmnaomcepboa location=4 state= path=C:\Users\rishu\AppData\Local\MonkeyCode\browser-extension
+  EXT bmjfeaainbhhalaobojkmagmeneeennc location= state= path=
+  EXT cecngibhkljoiafhjfmcgbmikfogdiko location= state= path=
+  EXT ddkjiahejlhfcafbddmgiahcphecmpfh location=1 state= path=ddkjiahejlhfcafbddmgiahcphecmpfh\2026.1228.1533_0
+  EXT dgdelbjijbkahooafjfnonijppnffhmd location= state= path=
+  EXT dnolinbkicmedadaigcedkmndcpahmml location= state= path=
+  EXT eiaeiblijfjekdanodkjadfinkhbfgcd location= state= path=
+  EXT ejoleppdfgjdndddcjoehopknmlglojp location=6 state= path=ejoleppdfgjdndddcjoehopknmlglojp\0.6.1_0
+  EXT fignfifoniblkonapihmkfakmlgkbkcf location=5 state= path=C:\Program Files\Google\Chrome\Application\143.0.7499.110\resources\network_speech_synthesis/mv3
+  EXT fjoaledfpmneenckfbpdfhkmimnjocfa location= state= path=
+  EXT geplbbbmdpmdodfmohpikfacgkfpkhec location= state= path=
+  EXT ghbmnnjooekpmoecnnnilnnbdlolhkhi location= state= path=
+  EXT ghmjabpbfkjopkcidbgkcaednmkigbco location=8 state= path=C:\Users\rishu\.AutoCua\AutoCuaBridge
+  EXT gighmmpiobklfepjocnamgkkbiglidom location=1 state= path=gighmmpiobklfepjocnamgkkbiglidom\6.58.2_0
+  EXT ginpbkfigcoaokgflihfhhmglmbchinc location= state= path=
+  EXT gjjabgpgjpampikjhjpfhneeoapjbjaf location=5 state= path=C:\Users\rishu\AppData\Local\Google\Chrome\User Data\WasmTtsEngine\20261110.1
+  EXT gppongmhjkpfnbhagpmjfkannfbllamg location= state= path=
+  EXT hlkenndednhfkekhgcdicdfddnkalmdm location=1 state= path=hlkenndednhfkekhgcdicdfddnkalmdm\1.13.0_0
+  EXT ihcjicgdanjaechkgeegckofjjedodee location= state= path=
+  EXT inmabjpgpdocdedjbdiiphkjgjanmech location= state= path=
+  EXT inomeogfingihgjfjlpeplalcfajhgai location=1 state= path=inomeogfingihgjfjlpeplalcfajhgai\2.5_0
+  EXT ipfcebkfhpkjeikaammlkcnalknjahmh location= state= path=
+  EXT jnhgnonknehpejjnehehllkliplmbmhn location= state= path=
+  EXT jplgfhpmjnbigmhklmmbgecoobifkmpa location=1 state= path=jplgfhpmjnbigmhklmmbgecoobifkmpa\1.3.17_0
+  EXT kehafhfdnkhdgbnpeofmhmbibmpnjaof location=1 state= path=kehafhfdnkhdgbnpeofmhmbibmpnjaof\8.13_0
+  EXT kijmncepdjeabghcjppndcgbogkfhbje location= state= path=
+  EXT majdfhpaihoncoakbjgbdhglocklcgno location= state= path=
+  EXT mcfanhenfbmjakpnokkkhoidceeobigf location= state= path=
+  EXT meinnkhelblibcfmlecepkgflpencgka location= state= path=
+  EXT mhjfbmdgcfjbbpaeojofohoefgiehjai location=5 state= path=C:\Program Files\Google\Chrome\Application\143.0.7499.110\resources\pdf
+  EXT ngeoeefidomejcdhiecidpaalfoekjbh location= state= path=
+  EXT ngpampappnmepgilojfohadhhmbhlaek location= state= path=
+  EXT nkbihfbeogaeaoehlefnkodbefgpgknn location=1 state= path=nkbihfbeogaeaoehlefnkodbefgpgknn\13.61.1.0_0
+  EXT nkeimhogjdpnpccoofpliimaahmaaome location=5 state= path=C:\Program Files\Google\Chrome\Application\155.0.8059.39\resources\hangout_services
+  EXT nmmhkkegccagdldgiimedpiccmgmieda location=10 state= path=nmmhkkegccagdldgiimedpiccmgmieda\1.0.0.6_0
+  EXT ojkchikaholjmcnefhjlbohackpeeknd location= state= path=
+  EXT olpplbfbjlmdbgchkfedcnknkadjcici location=8 state= path=C:\Users\rishu\.WinGent\WinGentBridge
+CHROME_WINDOWS=6
+  WINDOW Freebuff: One free AI for everything
+  WINDOW New Tab - Google Chrome
+  WINDOW chrome-extension://olpplbfbjlmdbgchkfedcnknkadjcici/wake.html - Google Chrome
+  WINDOW TeamLogger (3.19.41)
+  WINDOW Anton Keleberda (IT) (DM) - Blossom Flowers - Slack
+  WINDOW Mico - Task Escalation Manager - Blossom Flowers
+PASS during run: the person's normal Chrome was NOT closed (same pid alive) :: before=[24736] alive=[24736]
+PASS during run: fallback used dedicated WinGent profile with WinGentBridge switch :: MAIN 25960 :: "C:\Program Files\Google\Chrome\Application\chrome.exe" --user-data-dir=C:\Users\rishu\Desktop\AutoCua-main\WinGent_data\browser_profiles\wingent\chrome --no-first-run --no-default-browser-check --disable-extensions-except=C:\
+PASS during run: person's normal Chrome main still listed normally :: ['MAIN 24736 :: "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe"']
+
+mock LLM calls: [{"path": "/v1/chat/completions", "model": "gpt-4o", "n_msgs": 3}, {"path": "/v1/chat/completions", "model": "gpt-4o", "n_msgs": 2}]
+run chat done: True {"id": "chat_1a2cd94695a", "name": "Report the page title in one line.", "last_done_message": "Task completed: Attach-mode browser run done."}
+PASS run reached the LLM and saved a completed chat :: done=True calls=2
+
+--- AFTER RUN ---
+MAIN 24736 :: "C:\Program Files\Google\Chrome\Application\chrome.exe"
+MAIN 25628 :: "C:\Program Files\Google\Chrome\Application\chrome.exe" --user-data-dir=C:\Users\rishu\Desktop\AutoCua-main\WinGent_data\browser_profiles\wingent\chrome --no-first-run --no-default-browser-check --restore-last-session
+EXTENSION_RENDERER_COUNT=5
+TAKEN_BY_WINGENT_COUNT=0
+PREF_EXTENSION_ENTRIES=42
+  EXT admccjkmockfdflocgggjfgdacdodkdf location=5 state= path=C:\Program Files\Google\Chrome\Application\153.0.8010.53\resources\glic_extension
+  EXT ahfgeienlihckogmohjhadlkjgocpleb location=5 state= path=C:\Program Files\Google\Chrome\Application\143.0.7499.110\resources\web_store
+  EXT ajkhmmldknmfjnmeedkbkkojgobmljda location=1 state= path=ajkhmmldknmfjnmeedkbkkojgobmljda\1.5.9_0
+  EXT bebgeeflekpiljkjbafcflpnalnpfnlf location= state= path=
+  EXT bhbcbkonalnjkflmdkdodieehnmmeknp location= state= path=
+  EXT bhmoekbeakkmhaakojecgmnaomcepboa location=4 state= path=C:\Users\rishu\AppData\Local\MonkeyCode\browser-extension
+  EXT bmjfeaainbhhalaobojkmagmeneeennc location= state= path=
+  EXT cecngibhkljoiafhjfmcgbmikfogdiko location= state= path=
+  EXT ddkjiahejlhfcafbddmgiahcphecmpfh location=1 state= path=ddkjiahejlhfcafbddmgiahcphecmpfh\2026.1228.1533_0
+  EXT dgdelbjijbkahooafjfnonijppnffhmd location= state= path=
+  EXT dnolinbkicmedadaigcedkmndcpahmml location= state= path=
+  EXT eiaeiblijfjekdanodkjadfinkhbfgcd location= state= path=
+  EXT ejoleppdfgjdndddcjoehopknmlglojp location=6 state= path=ejoleppdfgjdndddcjoehopknmlglojp\0.6.1_0
+  EXT fignfifoniblkonapihmkfakmlgkbkcf location=5 state= path=C:\Program Files\Google\Chrome\Application\143.0.7499.110\resources\network_speech_synthesis/mv3
+  EXT fjoaledfpmneenckfbpdfhkmimnjocfa location= state= path=
+  EXT geplbbbmdpmdodfmohpikfacgkfpkhec location= state= path=
+  EXT ghbmnnjooekpmoecnnnilnnbdlolhkhi location= state= path=
+  EXT ghmjabpbfkjopkcidbgkcaednmkigbco location=8 state= path=C:\Users\rishu\.AutoCua\AutoCuaBridge
+  EXT gighmmpiobklfepjocnamgkkbiglidom location=1 state= path=gighmmpiobklfepjocnamgkkbiglidom\6.58.2_0
+  EXT ginpbkfigcoaokgflihfhhmglmbchinc location= state= path=
+  EXT gjjabgpgjpampikjhjpfhneeoapjbjaf location=5 state= path=C:\Users\rishu\AppData\Local\Google\Chrome\User Data\WasmTtsEngine\20261110.1
+  EXT gppongmhjkpfnbhagpmjfkannfbllamg location= state= path=
+  EXT hlkenndednhfkekhgcdicdfddnkalmdm location=1 state= path=hlkenndednhfkekhgcdicdfddnkalmdm\1.13.0_0
+  EXT ihcjicgdanjaechkgeegckofjjedodee location= state= path=
+  EXT inmabjpgpdocdedjbdiiphkjgjanmech location= state= path=
+  EXT inomeogfingihgjfjlpeplalcfajhgai location=1 state= path=inomeogfingihgjfjlpeplalcfajhgai\2.5_0
+  EXT ipfcebkfhpkjeikaammlkcnalknjahmh location= state= path=
+  EXT jnhgnonknehpejjnehehllkliplmbmhn location= state= path=
+  EXT jplgfhpmjnbigmhklmmbgecoobifkmpa location=1 state= path=jplgfhpmjnbigmhklmmbgecoobifkmpa\1.3.17_0
+  EXT kehafhfdnkhdgbnpeofmhmbibmpnjaof location=1 state= path=kehafhfdnkhdgbnpeofmhmbibmpnjaof\8.13_0
+  EXT kijmncepdjeabghcjppndcgbogkfhbje location= state= path=
+  EXT majdfhpaihoncoakbjgbdhglocklcgno location= state= path=
+  EXT mcfanhenfbmjakpnokkkhoidceeobigf location= state= path=
+  EXT meinnkhelblibcfmlecepkgflpencgka location= state= path=
+  EXT mhjfbmdgcfjbbpaeojofohoefgiehjai location=5 state= path=C:\Program Files\Google\Chrome\Application\143.0.7499.110\resources\pdf
+  EXT ngeoeefidomejcdhiecidpaalfoekjbh location= state= path=
+  EXT ngpampappnmepgilojfohadhhmbhlaek location= state= path=
+  EXT nkbihfbeogaeaoehlefnkodbefgpgknn location=1 state= path=nkbihfbeogaeaoehlefnkodbefgpgknn\13.61.1.0_0
+  EXT nkeimhogjdpnpccoofpliimaahmaaome location=5 state= path=C:\Program Files\Google\Chrome\Application\155.0.8059.39\resources\hangout_services
+  EXT nmmhkkegccagdldgiimedpiccmgmieda location=10 state= path=nmmhkkegccagdldgiimedpiccmgmieda\1.0.0.6_0
+  EXT ojkchikaholjmcnefhjlbohackpeeknd location= state= path=
+  EXT olpplbfbjlmdbgchkfedcnknkadjcici location=8 state= path=C:\Users\rishu\.WinGent\WinGentBridge
+CHROME_WINDOWS=7
+  WINDOW Freebuff: One free AI for everything
+  WINDOW "VPN for Chrome: NordVPN proxy protection" added
+  WINDOW New Tab - Google Chrome
+  WINDOW chrome-extension://olpplbfbjlmdbgchkfedcnknkadjcici/wake.html - Google Chrome
+  WINDOW TeamLogger (3.19.41)
+  WINDOW Anton Keleberda (IT) (DM) - Blossom Flowers - Slack
+  WINDOW Mico - Task Escalation Manager - Blossom Flowers
+PASS after run: WinGent-taken Chrome is gone
+PASS after run: the person's normal Chrome is still alive (same pid) :: before=[24736] alive=[24736]
+dedicated normal mains: ['MAIN 25628 :: "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe" --user-data-dir=C:\\Users\\rishu\\Desktop\\AutoCua-main\\WinGent_data\\browser_profiles\\wingent\\chrome --no-first-run --no-default-browser-check --restore-l']
+PASS after run: dedicated WinGent profile Chrome restored normally (same profile, no switch) :: MAIN 25628 :: "C:\Program Files\Google\Chrome\Application\chrome.exe" --user-data-dir=C:\Users\rishu\Desktop\AutoCua-main\WinGent_data\browser_profiles\wingent\chrome --no-first-run --no-default-browser-check --restore-l
+PASS after run: dedicated Chrome relaunched with --restore-last-session
+
+--- app log attach decision lines ---
+  WinGentBridge did not attach to your Chrome (not installed, disabled, or blocked by policy); using the dedicated WinGent Chrome profile for this run (your Chrome stays open).
+  Using the dedicated WinGent Chrome profile: C:\Users\rishu\Desktop\AutoCua-main\WinGent_data\browser_profiles\wingent\chrome
+  WinGentBridge did not attach to your Chrome (not installed, disabled, or blocked by policy); using the dedicated WinGent Chrome profile for this run (your Chrome stays open).
+  Using the dedicated WinGent Chrome profile: C:\Users\rishu\Desktop\AutoCua-main\WinGent_data\browser_profiles\wingent\chrome
+PASS app log shows attach attempt and dedicated-profile fallback decision :: 4
+deleted test chat chat_1a2cd94695a
+
+SUMMARY 12/12 passed
+LIVE_ATTACH_MODE_RUN: ALL_OK
+mode: dedicated-fallback

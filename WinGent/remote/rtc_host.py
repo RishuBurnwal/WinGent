@@ -6,7 +6,7 @@ import threading
 import time
 import traceback
 
-from . import display, input_inj, media, native, system_ops, transfer
+from . import display, input_inj, media, system_ops, transfer
 
 
 def _offer_has_audio(sdp):
@@ -377,6 +377,9 @@ class SessionManager:
                     "inputCounts": dict(s.input_stats),
                     "videoReady": bool(s.video_ready),
                     "codec": s.codec,
+                    "audioReady": bool(s.audio is not None),
+                    "audioFrames": int(getattr(s.audio, "frames", 0) or 0),
+                    "audioLoopback": bool(getattr(s.audio, "loopback_active", False)),
                 })
             return rows
 

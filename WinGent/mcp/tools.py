@@ -16,6 +16,23 @@ import time
 import uuid
 
 from . import config as mcp_config
+from .feature_tools import (
+    _remote_state,
+    remote_status, remote_start, remote_stop, remote_direct, remote_tailscale,
+    remote_qr, remote_pairing, remote_session, remote_firewall_sync, remote_wake,
+    remote_open_viewer,
+    read_logs, clear_logs,
+    telegram_status, telegram_remote_qr,
+    get_soul, set_soul, save_soul, delete_soul,
+    get_skill, save_skill, delete_skill,
+    list_chats, get_chat, delete_chat,
+    api_key_status, save_api_key, fetch_models, set_model_selection,
+    list_custom_providers, save_custom_provider, rename_custom_provider,
+    delete_custom_provider, get_auto_fallback, set_auto_fallback,
+    get_thinking_levels, get_rag_settings, save_rag_settings,
+    get_vertex_config, save_vertex_config, permissions_status,
+    request_permission, reset_all_data, new_chat, paired_devices,
+)
 
 VERSION = "1.0.0"
 
@@ -96,7 +113,7 @@ def wingent_status():
     remote = {"enabled": False}
     try:
         from WinGent.remote import server as remote_server
-        remote = remote_server.status_snapshot()
+        remote = _remote_state(remote_server.status_snapshot())
     except Exception as error:
         remote = {"enabled": False, "detail": str(error)}
     out["remote"] = remote
@@ -419,8 +436,6 @@ def _default_provider_model(provider=None, model=None):
     pid = str(provider).strip() if provider else (candidates[0] if candidates else None)
     if not pid:
         return None, None, "No API key is configured. Add one in WinGent Settings -> AI Agents."
-    if not provider and pid not in candidates and provider is None:
-        pass
     mid = str(model).strip() if model else None
     if not mid:
         selected = cat.get_selected(pid)
@@ -434,7 +449,7 @@ def _default_provider_model(provider=None, model=None):
         except Exception:
             models = []
     if not mid:
-        return pid, None, f"No model is available for provider '{pid}'. Fetch models or add a custom model in Settings."
+        return pid, None, f"No model is available for provider '{pid}'. Fetch models in Settings."
     return pid, mid, None
 
 
@@ -536,3 +551,52 @@ def stop_agent():
         "running_tasks": running,
         "note": "A running agent finishes its current step before stopping.",
     }
+
+
+def list_services(query="", limit=100):
+    """Inspect Windows services installed on this PC."""
+    try:
+        from WinGent.remote import system_ops
+        result = system_ops.list_services(query=query, limit=limit)
+    except Exception as error:
+        return {"ok": False, "services": [], "error": str(error)}
+    try:
+        from WinGent.utils import activity_log
+        activity_log.log_event("system", action="list_services",
+                               message="Inspected Windows services",
+                               query=query, count=result.get("count", 0),
+                               ok=bool(result.get("ok")))
+    except Exception:
+        pass
+    return result
+
+
+def start_service(name):
+    """Start a Windows service, or turn Tailscale back on when name is Tailscale."""
+    name = str(name or "").strip()
+    if not name:
+        return {"ok": False, "error": "Service name is required."}
+    try:
+        from WinGent.remote import system_ops
+        if name.lower() == "tailscale":
+            result = system_ops.start_tailscale()
+            if result.get("ok"):
+                try:
+                    from WinGent.remote import config as remote_config
+                    from WinGent.remote.server import get_service
+                    if remote_config.load().get("tailscale_enabled"):
+                        get_service().set_tailscale(True)
+                except Exception:
+                    pass
+        else:
+            result = system_ops.start_service(name)
+    except Exception as error:
+        return {"ok": False, "error": str(error), "service": name}
+    try:
+        from WinGent.utils import activity_log
+        activity_log.log_event("system", action="start_service",
+                               message=("Started service " + name) if result.get("ok") else (result.get("error") or ("Could not start " + name)),
+                               service=name, ok=bool(result.get("ok")))
+    except Exception:
+        pass
+    return result

@@ -182,11 +182,10 @@ def main():
         r = requests.get("http://127.0.0.1:27323/api/status", headers={"X-Forwarded-For": "100.101.102.103", "Tailscale-Funnel-Request": "1"}, timeout=8)
         check("funnel blocked on tailnet path", r.status_code == 403, r.status_code)
 
-        # Tailscale status graceful (no login)
+        # Tailscale status is read-only here; serve enable/restore is covered by
+        # test_tailscale_serve.py so this test never changes the user's serve config.
         ts = svc.status()["tailscale"]
         check("tailscale status graceful", ts["installed"] is True and isinstance(ts["logged_in"], bool), ts)
-        r = svc.set_tailscale(True)
-        check("tailscale toggle graceful error when not logged in", (r["status"]["tailscale"]["serve_enabled"] is False), r.get("error"))
 
         # Teardown
         r = svc.set_host(False)

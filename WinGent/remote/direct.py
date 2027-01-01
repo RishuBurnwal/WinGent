@@ -5,19 +5,15 @@ import datetime
 import hashlib
 import hmac
 import ipaddress
-import json
 import os
 import secrets
 import socket
 import ssl
 import threading
 import time
-import traceback
-from http.server import BaseHTTPRequestHandler
-from socketserver import ThreadingMixIn
 from wsgiref.simple_server import WSGIRequestHandler
 
-from . import config, system_ops, tailnet
+from . import config
 
 MSG_PEEK = getattr(socket, "MSG_PEEK", 2)
 _SSL_REQUEST = 0x16

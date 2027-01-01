@@ -87,15 +87,14 @@ def save_upload(headers, stream, content_length):
     transfer_id = _safe_name(headers.get("X-Transfer-Id", "") or secrets.token_hex(4))
     destination = (headers.get("X-Destination", "") or "downloads").lower()
     dest_path = _url_decode(headers.get("X-Destination-Path", "") or "")
-    rel = safe_relpath(rel_raw if rel_raw else leaf)
-    if is_dir:
-        rel = safe_relpath((Path(rel_raw) if rel_raw else Path(leaf)))
+    rel = safe_relpath(rel_raw or leaf)
     written = 0
     if destination == "clipboard":
         base = uploads_root()
-        subdir = base / transfer_id
-        subdir.mkdir(parents=True, exist_ok=True)
-        target = _unique_target(subdir, Path(*rel.parts[1:])) if len(rel.parts) > 1 and rel.parts[0] == transfer_id else _unique_target(subdir, rel)
+        # Keep each paste batch together in uploads/<transfer_id>/. Some viewers
+        # prefix relative paths with that id; drop the duplicate prefix.
+        parts = rel.parts[1:] if len(rel.parts) > 1 and rel.parts[0] == transfer_id else rel.parts
+        target = _unique_target(base / transfer_id, Path(*parts))
         if is_dir:
             target.mkdir(parents=True, exist_ok=True)
         else:
@@ -324,21 +323,16 @@ def drop_target(x, y, display_id=None):
     px = int(b["left"] + nx * max(1, b["width"] - 1))
     py = int(b["top"] + ny * max(1, b["height"] - 1))
     user32 = _user32()
-    try:
-        point = wt.POINT(px, py)
-        hwnd = user32.WindowFromPoint(point)
-        root = user32.GetAncestor(hwnd, 2) if hwnd else 0
-        cls = ctypes.create_unicode_buffer(128)
-        title = ctypes.create_unicode_buffer(512)
-        if root:
-            user32.GetClassNameW(root, cls, 128)
-            user32.GetWindowTextW(root, title, 512)
-        cname = cls.value.lower()
-        ttl = title.value.strip()
-        if cname in ("progman", "workerw", "syslistview32") or not ttl:
-            return {"kind": "desktop", "label": "Desktop", "pasteShortcut": "Ctrl+V"}
-        if cname == "cabinetwclass":
-            return {"kind": "app", "label": ttl, "pasteShortcut": "Ctrl+V"}
-        return {"kind": "app", "label": ttl, "pasteShortcut": "Ctrl+V"}
-    except Exception:
-        return {"kind": "downloads", "label": "Downloads", "pasteShortcut": "Ctrl+V"}
+    point = wt.POINT(px, py)
+    hwnd = user32.WindowFromPoint(point)
+    root = user32.GetAncestor(hwnd, 2) if hwnd else 0
+    cls = ctypes.create_unicode_buffer(128)
+    title = ctypes.create_unicode_buffer(512)
+    if root:
+        user32.GetClassNameW(root, cls, 128)
+        user32.GetWindowTextW(root, title, 512)
+    cname = cls.value.lower()
+    ttl = title.value.strip()
+    if cname in ("progman", "workerw", "syslistview32") or not ttl:
+        return {"kind": "desktop", "label": "Desktop", "pasteShortcut": "Ctrl+V"}
+    return {"kind": "app", "label": ttl, "pasteShortcut": "Ctrl+V"}

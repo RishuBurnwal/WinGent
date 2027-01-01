@@ -1,0 +1,7 @@
+REPRO suspended/starting restored Chrome -> next take_chrome — 2027-01-01 01:27:59
+profile: C:\Users\rishu\AppData\Local\Temp\wg_raceS_z5t6adlo
+Chrome main pid: 20804 suspended: True
+before take_chrome: MAINS: 20804 "C:\Program Files\Google\Chrome\Application\chrome.exe" --user-data-dir=C:\Users\rishu\AppData\Local\Temp\wg_raceS_z5t6adlo --no-first-run --no-default-browser-check --restore-last-session
+take_chrome(profile) after 30.3s -> err=ScannerError('Chrome is running on C:\\Users\\rishu\\AppData\\Local\\Temp\\wg_raceS_z5t6adlo without the WinGent extension and could not be quit from here: quit Chrome and start the run again')
+after take_chrome: MAINS: 20804 "C:\Program Files\Google\Chrome\Application\chrome.exe" --user-data-dir=C:\Users\rishu\AppData\Local\Temp\wg_raceS_z5t6adlo --no-first-run --no-default-browser-check --restore-last-session
+REPRO_RESULT: BUG_REPRODUCED

@@ -159,8 +159,8 @@ def main():
         requests.post(mcp_url, headers=auth_headers, json={"jsonrpc": "2.0", "method": "notifications/initialized"}, timeout=10)
         tl = requests.post(mcp_url, headers=auth_headers, json={"jsonrpc": "2.0", "id": 2, "method": "tools/list"}, timeout=10).json()
         live_tools = [t["name"] for t in tl["result"]["tools"]]
-        print("LIVE_MCP_TOOLS", len(live_tools), live_tools[:3], flush=True)
-        assert len(live_tools) == 11
+        print("LIVE_MCP_TOOLS", len(live_tools), live_tools, flush=True)
+        assert len(live_tools) >= 13 and "wingent_list_services" in live_tools and "wingent_start_service" in live_tools
         call = requests.post(mcp_url, headers=auth_headers, json={"jsonrpc": "2.0", "id": 3, "method": "tools/call",
                                                                   "params": {"name": "wingent_status", "arguments": {}}}, timeout=30).json()
         assert call.get("result", {}).get("content"), call
@@ -238,6 +238,20 @@ def main():
                                              "share: document.getElementById('remoteShareUrl').textContent})"))
         print("REMOTE_UI", json.dumps(remote_ui), flush=True)
         assert remote_ui["qrVisible"], remote_ui
+
+        # System services card: inspect Windows services and find Tailscale
+        cdp_main.eval("var si=document.getElementById('serviceSearchInput'); if(si){si.value='Tailscale';} var sb=document.getElementById('serviceSearchBtn'); if(sb) sb.click(); true")
+        svc_ui = None
+        for _ in range(16):
+            time.sleep(0.4)
+            svc_ui = json.loads(cdp_main.eval("JSON.stringify({status: (document.getElementById('serviceStatusLine')||{}).textContent||'', "
+                                              "options: Array.from(document.querySelectorAll('#serviceSelect option')).map(function(o){return o.value;})})"))
+            if any("Tailscale" in x for x in svc_ui.get("options", [])):
+                break
+        print("SERVICE_UI", json.dumps(svc_ui), flush=True)
+        assert any("Tailscale" in x for x in svc_ui.get("options", [])), svc_ui
+        assert "service(s) found" in svc_ui.get("status", ""), svc_ui
+        cdp_main.screenshot("wingent-settings-remote-services.png")
         port = st["direct"]["port"]
         code = st["direct"]["passcode"]
         direct_base = "https://127.0.0.1:%d" % port
@@ -333,6 +347,22 @@ def main():
         print("VIEWER_STATS_AFTER", json.dumps({k: sess3.get(k) for k in ("connected", "framesEncoded", "inputCounts", "videoReady", "codec", "width", "height")}), flush=True)
         assert sess3["framesEncoded"] > frames_a, (frames_a, sess3["framesEncoded"])
         assert sess3["inputCounts"].get("move", 0) >= 1, sess3
+
+        # Close settings and prove the new sidebar Logs option opens the log panel.
+        requests.post("http://127.0.0.1:27321/api/logs/clear", headers=APP_H, timeout=10)
+        cdp_main.eval("var c=document.getElementById('settingsCancelBtn'); if(c) c.click(); true")
+        time.sleep(0.8)
+        cdp_main.eval("var lb=document.getElementById('sidebarLogsBtn'); if(lb) lb.click(); true")
+        time.sleep(0.8)
+        logs_ui = json.loads(cdp_main.eval(
+            "JSON.stringify({overlayHidden:(document.getElementById('logsOverlay')||{}).hidden, "
+            "sidebarBtn:!!document.getElementById('sidebarLogsBtn'), count:(document.getElementById('logsCount')||{}).textContent||'', "
+            "text:((document.getElementById('logsList')||{}).textContent||'').slice(0,300), "
+            "rows:document.querySelectorAll('#logsList .logs-row').length})"))
+        print("LOGS_UI", json.dumps(logs_ui), flush=True)
+        assert logs_ui["sidebarBtn"] and logs_ui["overlayHidden"] is False and logs_ui["rows"] >= 1, logs_ui
+        assert "Logs cleared" in logs_ui["text"], logs_ui
+        cdp_main.screenshot("wingent-logs-panel.png")
         print("LIVE_UI_REMOTE_ALL_OK", flush=True)
     finally:
         try:

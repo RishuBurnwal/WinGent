@@ -1,0 +1,13 @@
+Sleeping MV3 worker wake proof (BUG-038/039) — 2027-01-01
+================================================================
+1. Stopped test app processes 27364/29052.
+2. Waited 35 s so Chrome's MV3 service worker went idle/asleep.
+3. Started app again with WINGENT_UI=webview, WINGENT_API_TOKEN=livetest123, WINGENT_AUTO_DOWNLOAD=1.
+4. Polled http://127.0.0.1:27321/api/browser/status every 1 s.
+
+Result:
+CONNECTED_AFTER=15s ext=C:\Users\rishu\Desktop\AutoCua-main\extension id=pgeokkhnghmhdkbdmamjfkdefkebplhb
+WAKE_TEST_CONNECTED=True
+
+The 30 s chrome.alarms connect alarm + onInstalled/onStartup/onMessage wake path woke
+the sleeping worker and dialed the new app port without manual Chrome interaction.

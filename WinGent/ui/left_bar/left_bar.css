@@ -81,8 +81,8 @@
     box-sizing: border-box;
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    /* header / body+rail / MCP row / footer (settings cog + GitHub + AI Browser) */
-    grid-template-rows: auto minmax(0, 1fr) auto auto;
+    /* header / body+rail / Logs row / MCP row / footer (settings cog + GitHub + AI Browser) */
+    grid-template-rows: auto minmax(0, 1fr) auto auto auto;
     align-items: stretch;
     /* Its padding, plus the gaps the bar used to leave to the window's left
        edge, top and bottom: attached there now, the bar keeps the logo, the
@@ -133,19 +133,44 @@
     display: none;
 }
 
+/* Logs row — opens the activity log panel (left_bar.tsx #logsSidebarWrap). */
+.left-bar .logs-sidebar-wrap {
+    grid-area: 3 / 1;
+    min-width: calc(var(--left-bar-open-w) - clamp(5px, 0.7vw, 9px) - 2 * clamp(12px, 1.5vw, 18px));
+}
+.logs-sidebar-btn {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 10px;
+    border: 1px solid rgba(0, 0, 0, 0.08);
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.45);
+    color: rgba(70, 70, 70, 0.95);
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    -webkit-user-select: none;
+    user-select: none;
+}
+.logs-sidebar-btn:hover { background: rgba(255, 255, 255, 0.75); border-color: rgba(0, 0, 0, 0.16); }
+.logs-sidebar-icon { width: 15px; height: 15px; flex-shrink: 0; }
+
 /* MCP Server row — owned row above the footer (left_bar.tsx #mcpSidebarWrap):
    status dot + MCP label + On/Off switch, plus its own settings cog that
    opens Settings -> MCP Server (left_bar.js). */
 .left-bar .mcp-sidebar-wrap {
-    grid-area: 3 / 1;
+    grid-area: 4 / 1;
     min-width: calc(var(--left-bar-open-w) - clamp(5px, 0.7vw, 9px) - 2 * clamp(12px, 1.5vw, 18px));
 }
 
 /* Footer — settings cog pinned bottom-left, GitHub button beside it, then
-   the AI Browser button (ai_browser/ai_browser.css). Row 4 keeps it below the
-   MCP row (row 3) so nothing overlaps. */
+   the AI Browser button (ai_browser/ai_browser.css). Row 5 keeps it below the
+   MCP row (row 4) so nothing overlaps. */
 .left-bar .left-bar-footer {
-    grid-area: 4 / 1;
+    grid-area: 5 / 1;
     display: flex;
     align-items: center;
     justify-content: flex-start;
@@ -272,9 +297,11 @@ body.left-bar-collapsed .left-bar .left-bar-rail {
     visibility: inherit;               /* hidden with the bar under Settings */
 }
 body.left-bar-collapsed .left-bar .left-bar-body,
+body.left-bar-collapsed .left-bar .logs-sidebar-wrap,
 body.left-bar-collapsed .left-bar .gh-link {
     opacity: 0;
     visibility: hidden;
+    pointer-events: none;
 }
 /* The crossfade, only while the bar moves: closing, the rows and GitHub go
    at once and the circles come once there is room; opening, the circles go

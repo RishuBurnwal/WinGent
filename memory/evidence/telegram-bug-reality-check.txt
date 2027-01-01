@@ -1,0 +1,28 @@
+Telegram reality-check evidence (2027-01-01 ~18:25 local)
+Source live Telegram Web screenshot OCR (.monkeycode/uploads/browser-1798827598989.png):
+AutoCua | WinGent online at 15:52:28 | Providers: custom_500c892b | Pick a provider: 03:52 PM | custom_500c892b | [user] What is on my screen 05:00 PM | Running: What is on my screen (custom_500c892b • deepseek-v4-flash:free) 05:00 PM | Done. 05:01 PM
+
+Activity log matching run (WinGent_data/logs/activity.jsonl):
+2027-01-01T17:00:37.034 run_start start msg='What is on my screen' payload='None'
+2027-01-01T17:00:37.582 flow run_start msg='run_start' payload='None'
+2027-01-01T17:00:37.592 flow turn msg='turn' payload="{'hasImage': True}"
+2027-01-01T17:00:57.743 flow turn msg='turn' payload="{'hasImage': True}"
+2027-01-01T17:01:11.786 flow received msg='received' payload="{'tools': [{'name': 'done', 'call': {'type': 'done', 'value': '## What is on your screen\\n\\nThe foreground window is a maximized **Python terminal** (`C:\\\\WINDOWS\\\\py.exe`) that is running the **WinGent agent** application. Its content show"
+2027-01-01T17:01:11.794 action_batch plan msg='1 action(s)' payload='None'
+2027-01-01T17:01:11.796 action_start done msg='Starting action' payload='None'
+2027-01-01T17:01:11.799 flow running msg='running' payload="{'index': 0}"
+2027-01-01T17:01:11.815 action_result done msg='success' payload='None'
+2027-01-01T17:01:11.820 action_batch_result batch msg='' payload='None'
+2027-01-01T17:01:11.828 flow run_end msg='run_end' payload='None'
+2027-01-01T17:01:11.848 run_end end msg='## What is on your screen\n\nThe foreground window is a maximized **Python terminal** (`C:\\WINDOWS\\py.exe`) that is running the **WinGent agent** application. Its content shows:\n\n- **WinGent skills/docu' payload='None'
+
+Saved recording file:
+C:\Users\rishu\Desktop\AutoCua-main\WinGent_data\recordings\2027-01-01_17-00-37_computer\screen_1080p.mp4 exists=True bytes=1139024
+
+Code contradictions:
+WinGent/windows/remote_connection/telegram/service.py:1079-1091: truncates message to 400 chars then success branch sends only '✅ Done.'; message is never sent.
+WinGent/windows/remote_connection/telegram/service.py:1054-1068: _done outcome fires before recorder.stop; outcome has no recording path.
+WinGent/windows/remote_connection/telegram/service.py:1209-1212: only /start /reset /remote handlers; no /help /info /model /models /status /stop /video.
+WinGent/windows/remote_connection/telegram/service.py:408-414 & 489-491: provider picker shows internal provider ids (custom_500c892b) instead of display names.
+WinGent/windows/remote_connection/telegram/view.py:52-70: status returns connected=True whenever token exists; no polling health.
+WinGent/windows/remote_connection/telegram/view.py:89-101: disconnect only clears .env; polling thread keeps running until app restart.

@@ -1,0 +1,536 @@
+{
+  "rest": {
+    "bot": {
+      "x": 255,
+      "y": 231,
+      "w": 194,
+      "h": 269,
+      "right": 449,
+      "bottom": 500
+    },
+    "bar": {
+      "x": 0,
+      "y": 0,
+      "w": 240,
+      "h": 673,
+      "right": 240,
+      "bottom": 673
+    },
+    "strip": {
+      "x": 339,
+      "y": 504,
+      "w": 815,
+      "h": 55,
+      "right": 1155,
+      "bottom": 559
+    },
+    "labels": [
+      {
+        "text": "Agent screen",
+        "rect": {
+          "x": 386,
+          "y": 511,
+          "w": 77,
+          "h": 17,
+          "right": 464,
+          "bottom": 528
+        }
+      },
+      {
+        "text": "Full control",
+        "rect": {
+          "x": 386,
+          "y": 526,
+          "w": 67,
+          "h": 17,
+          "right": 453,
+          "bottom": 543
+        }
+      },
+      {
+        "text": "Headful",
+        "rect": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "right": 0,
+          "bottom": 0
+        }
+      },
+      {
+        "text": "Headless",
+        "rect": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "right": 0,
+          "bottom": 0
+        }
+      },
+      {
+        "text": "Real device",
+        "rect": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "right": 0,
+          "bottom": 0
+        }
+      },
+      {
+        "text": "Simulation",
+        "rect": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "right": 0,
+          "bottom": 0
+        }
+      },
+      {
+        "text": "Auto",
+        "rect": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "right": 0,
+          "bottom": 0
+        }
+      },
+      {
+        "text": "Manual",
+        "rect": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "right": 0,
+          "bottom": 0
+        }
+      }
+    ],
+    "glyph": {
+      "x": 557,
+      "y": 335,
+      "right": 937,
+      "bottom": 418
+    },
+    "botOpacity": "1",
+    "botVisibility": "visible",
+    "hostTransform": "none",
+    "botBehindBar": 0,
+    "botOverStrip": 0,
+    "botOverHeroGlyph": 0
+  },
+  "collapsed": {
+    "bot": {
+      "x": 96,
+      "y": 231,
+      "w": 194,
+      "h": 269,
+      "right": 290,
+      "bottom": 500
+    },
+    "bar": {
+      "x": 0,
+      "y": 0,
+      "w": 81,
+      "h": 673,
+      "right": 81,
+      "bottom": 673
+    },
+    "strip": {
+      "x": 260,
+      "y": 504,
+      "w": 815,
+      "h": 55,
+      "right": 1075,
+      "bottom": 559
+    },
+    "labels": [
+      {
+        "text": "Agent screen",
+        "rect": {
+          "x": 307,
+          "y": 511,
+          "w": 77,
+          "h": 17,
+          "right": 384,
+          "bottom": 528
+        }
+      },
+      {
+        "text": "Full control",
+        "rect": {
+          "x": 307,
+          "y": 526,
+          "w": 67,
+          "h": 17,
+          "right": 373,
+          "bottom": 543
+        }
+      },
+      {
+        "text": "Headful",
+        "rect": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "right": 0,
+          "bottom": 0
+        }
+      },
+      {
+        "text": "Headless",
+        "rect": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "right": 0,
+          "bottom": 0
+        }
+      },
+      {
+        "text": "Real device",
+        "rect": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "right": 0,
+          "bottom": 0
+        }
+      },
+      {
+        "text": "Simulation",
+        "rect": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "right": 0,
+          "bottom": 0
+        }
+      },
+      {
+        "text": "Auto",
+        "rect": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "right": 0,
+          "bottom": 0
+        }
+      },
+      {
+        "text": "Manual",
+        "rect": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "right": 0,
+          "bottom": 0
+        }
+      }
+    ],
+    "glyph": {
+      "x": 477,
+      "y": 335,
+      "right": 858,
+      "bottom": 418
+    },
+    "botOpacity": "1",
+    "botVisibility": "visible",
+    "hostTransform": "none",
+    "botBehindBar": 0,
+    "botOverStrip": 0,
+    "botOverHeroGlyph": 0
+  },
+  "agent_menu_open": {
+    "bot": {
+      "x": 255,
+      "y": 118,
+      "w": 194,
+      "h": 269,
+      "right": 449,
+      "bottom": 387
+    },
+    "bar": {
+      "x": 0,
+      "y": 0,
+      "w": 240,
+      "h": 673,
+      "right": 240,
+      "bottom": 673
+    },
+    "strip": {
+      "x": 339,
+      "y": 504,
+      "w": 815,
+      "h": 55,
+      "right": 1155,
+      "bottom": 559
+    },
+    "labels": [
+      {
+        "text": "Agent screen",
+        "rect": {
+          "x": 386,
+          "y": 511,
+          "w": 77,
+          "h": 17,
+          "right": 464,
+          "bottom": 528
+        }
+      },
+      {
+        "text": "Full control",
+        "rect": {
+          "x": 386,
+          "y": 526,
+          "w": 67,
+          "h": 17,
+          "right": 453,
+          "bottom": 543
+        }
+      },
+      {
+        "text": "Headful",
+        "rect": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "right": 0,
+          "bottom": 0
+        }
+      },
+      {
+        "text": "Headless",
+        "rect": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "right": 0,
+          "bottom": 0
+        }
+      },
+      {
+        "text": "Real device",
+        "rect": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "right": 0,
+          "bottom": 0
+        }
+      },
+      {
+        "text": "Simulation",
+        "rect": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "right": 0,
+          "bottom": 0
+        }
+      },
+      {
+        "text": "Auto",
+        "rect": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "right": 0,
+          "bottom": 0
+        }
+      },
+      {
+        "text": "Manual",
+        "rect": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "right": 0,
+          "bottom": 0
+        }
+      }
+    ],
+    "glyph": {
+      "x": 557,
+      "y": 335,
+      "right": 937,
+      "bottom": 418
+    },
+    "botOpacity": "1",
+    "botVisibility": "visible",
+    "hostTransform": "matrix(1, 0, 0, 1, 0, -113.064)",
+    "botBehindBar": 0,
+    "botOverStrip": 0,
+    "botOverHeroGlyph": 0,
+    "menu": {
+      "rect": {
+        "x": 356,
+        "y": 408,
+        "w": 220,
+        "h": 172,
+        "right": 576,
+        "bottom": 580
+      },
+      "cls": "agent-menu open"
+    }
+  },
+  "agent_menu_closed": {
+    "cls": "agent-menu"
+  },
+  "model_open": {
+    "bot": {
+      "x": 255,
+      "y": 231,
+      "w": 194,
+      "h": 269,
+      "right": 449,
+      "bottom": 500
+    },
+    "bar": {
+      "x": 0,
+      "y": 0,
+      "w": 240,
+      "h": 673,
+      "right": 240,
+      "bottom": 673
+    },
+    "strip": {
+      "x": 339,
+      "y": 504,
+      "w": 815,
+      "h": 55,
+      "right": 1155,
+      "bottom": 559
+    },
+    "labels": [
+      {
+        "text": "Agent screen",
+        "rect": {
+          "x": 386,
+          "y": 511,
+          "w": 77,
+          "h": 17,
+          "right": 464,
+          "bottom": 528
+        }
+      },
+      {
+        "text": "Full control",
+        "rect": {
+          "x": 386,
+          "y": 526,
+          "w": 67,
+          "h": 17,
+          "right": 453,
+          "bottom": 543
+        }
+      },
+      {
+        "text": "Headful",
+        "rect": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "right": 0,
+          "bottom": 0
+        }
+      },
+      {
+        "text": "Headless",
+        "rect": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "right": 0,
+          "bottom": 0
+        }
+      },
+      {
+        "text": "Real device",
+        "rect": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "right": 0,
+          "bottom": 0
+        }
+      },
+      {
+        "text": "Simulation",
+        "rect": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "right": 0,
+          "bottom": 0
+        }
+      },
+      {
+        "text": "Auto",
+        "rect": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "right": 0,
+          "bottom": 0
+        }
+      },
+      {
+        "text": "Manual",
+        "rect": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "right": 0,
+          "bottom": 0
+        }
+      }
+    ],
+    "glyph": {
+      "x": 557,
+      "y": 335,
+      "right": 937,
+      "bottom": 418
+    },
+    "botOpacity": "1",
+    "botVisibility": "visible",
+    "hostTransform": "none",
+    "botBehindBar": 0,
+    "botOverStrip": 0,
+    "botOverHeroGlyph": 0,
+    "menu": {
+      "x": 732,
+      "y": 322,
+      "w": 274,
+      "h": 260,
+      "right": 1006,
+      "bottom": 582
+    }
+  }
+}

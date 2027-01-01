@@ -1,0 +1,8 @@
+BUG-039 reality check 2027-01-01
+Chrome main:
+  pid=24736 started=01/01/2027 00:24:47
+Unpacked extensions:
+  id=ghmjabpbfkjopkcidbgkcaednmkigbco path=C:\Users\rishu\.AutoCua\AutoCuaBridge disable=[] started=True
+  id=olpplbfbjlmdbgchkfedcnknkadjcici path=C:\Users\rishu\.WinGent\WinGentBridge disable=[] started=True
+Project extension dir exists: False
+Old staged dir exists: True

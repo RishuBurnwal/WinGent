@@ -1,0 +1,45 @@
+PASS test uses isolated data dir :: C:\Users\rishu\AppData\Local\Temp\wingent-live-7m4wem1w
+PASS expected prompt starts with default soul
+start response: 200 {'control': 'full', 'run_id': '1798719333.9601717', 'session_id': 'chat_1a2cc06e614', 'status': 'started'}
+
+Processing with gpt-4o
+
+============================================================
+Step 1: Scanning snapshot.
+Image captured - annotated: 435768 chars
+Screenshot sent to LLM (annotated)
+LLM response received
+message had no tool calls - asking the model to act (1/3)
+
+============================================================
+Step 2: Scanning snapshot.
+Image captured - annotated: 435144 chars
+Screenshot sent to LLM (annotated)
+LLM response received
+message had no tool calls - asking the model to act (2/3)
+
+============================================================
+Step 3: Scanning snapshot.
+Image captured - annotated: 435164 chars
+Screenshot sent to LLM (annotated)
+LLM response received
+message had no tool calls - asking the model to act (3/3)
+sessions after run: ['chat_1a2cc06e614'] active: 1798719333.9601717
+PASS fake logger captured a new request :: before=27 after=33
+new requests: 6 acting turns: 3
+acting system chars: 40040 effort: high
+PASS acting request exists
+PASS captured system prompt IS the Default Soul (exact text) :: captured=39586 default=39586 prefix=True
+PASS captured system prompt is not the fast prompt
+PASS captured request has <available_skills> index with names + descriptions
+PASS skills index is bounded in request :: 224 chars
+PASS picked reasoning effort 'high' reached the provider :: reasoning_effort=high
+PASS all new requests used effort 'high' :: ['high']
+PASS old '[Active Soul' task prefix is gone
+PASS run saved a chat :: 1 sessions
+PASS deleted chat is gone from saved chats
+PASS deleted chat id is tombstoned for late saves
+PASS fresh chat starts with no prior history :: <class 'NoneType'>
+
+SUMMARY 15/15 passed
+[recorder] saved C:\Users\rishu\AppData\Local\Temp\wingent-live-7m4wem1w\recordings\2026-12-31_17-45-33_computer

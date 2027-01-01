@@ -1118,6 +1118,9 @@ def start_bot() -> None:
     if _BOT_THREAD is not None and _BOT_THREAD.is_alive():
         _stderr("start_bot() called but the bot is already running — skipping.")
         return
+    # httpx logs request URLs at INFO; Telegram's bot token is in that URL.
+    logging.getLogger("httpx").setLevel(logging.WARNING)
+    logging.getLogger("httpcore").setLevel(logging.WARNING)
     token = _resolve_token()
     if not token:
         _stderr(
@@ -1187,4 +1190,6 @@ if __name__ == "__main__":
         level=logging.INFO,
         format="%(asctime)s %(levelname)s %(name)s: %(message)s",
     )
+    logging.getLogger("httpx").setLevel(logging.WARNING)
+    logging.getLogger("httpcore").setLevel(logging.WARNING)
     main()

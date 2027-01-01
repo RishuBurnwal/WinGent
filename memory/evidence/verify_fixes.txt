@@ -1,0 +1,44 @@
+PASS run prompt starts with the Default Soul text
+PASS skills index has name + description lines :: 2 skills
+PASS skills index is bounded :: 224 chars
+PASS each skill description is bounded :: max 120 chars
+PASS prompt ends with skills block
+sample skills lines: ['- browser: Browser control on Windows, for the web work you do yourself: a quick lookup, reading a page, a short click-through, th…', '- libreoffice_calc: This is additional domain knowledge to work efficiently (use it wisely).']
+PASS edited default soul is sent
+PASS reset default soul falls back to built-in
+PASS custom effort default = low
+PASS custom effort override high applies
+PASS custom effort override off applies
+PASS custom effort override cleared -> default
+PASS same-as-default override stays default
+PASS custom provider gets effort menu
+PASS openai reasoning model gets levels
+PASS openai non-reasoning model gets none
+PASS anthropic claude gets levels
+PASS google gemini gets levels
+PASS github link is RishuBurnwal/WinGent
+PASS MCP feature tools available
+PASS MCP tool registered: wingent_api_key_status :: total=60
+PASS MCP tool registered: wingent_save_api_key :: total=60
+PASS MCP tool registered: wingent_fetch_models :: total=60
+PASS MCP tool registered: wingent_set_model_selection :: total=60
+PASS MCP tool registered: wingent_list_custom_providers :: total=60
+PASS MCP tool registered: wingent_save_custom_provider :: total=60
+PASS MCP tool registered: wingent_get_thinking_levels :: total=60
+PASS MCP tool registered: wingent_set_auto_fallback :: total=60
+PASS MCP tool registered: wingent_new_chat :: total=60
+PASS MCP tool registered: wingent_delete_chat :: total=60
+PASS MCP tool registered: wingent_reset_all_data :: total=60
+PASS MCP tool registered: wingent_get_rag_settings :: total=60
+PASS MCP tool registered: wingent_get_vertex_config :: total=60
+PASS MCP tool registered: wingent_permissions_status :: total=60
+PASS MCP tool registered: wingent_paired_devices :: total=60
+PASS MCP api_key_status works
+fetch_models on dead port: {'provider': 'custom_af17cd2e', 'models': [], 'source': 'none', 'error': 'The API did not list any models', 'ok': False}
+PASS MCP fetch_models returns structured error for unreachable API
+PASS MCP set_model_selection saves :: {'ok': True, 'provider': 'custom_af17cd2e', 'selected': ['gpt-4o']}
+PASS MCP get_thinking_levels returns custom effort levels :: {'ok': True, 'models': [{'provider': 'custom_af17cd2e', 'model': 'gpt-4o', 'thinking': ['off', 'low', 'medium', 'high', 'max']}]}
+PASS MCP set_auto_fallback works :: {'ok': True, 'auto_fallback': False}
+PASS MCP reset needs confirm
+
+SUMMARY 40/40 passed

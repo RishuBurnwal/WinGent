@@ -1,0 +1,14 @@
+{
+  "new_folder": "C:\\Users\\rishu\\Desktop\\AutoCua-main\\WinGent\\extension",
+  "new_file_count": 32,
+  "old": {
+    "C:\\Users\\rishu\\.WinGent\\WinGentBridge": {
+      "files": 30,
+      "unique_missing_in_new": []
+    },
+    "C:\\Users\\rishu\\.AutoCua\\AutoCuaBridge": {
+      "files": 30,
+      "unique_missing_in_new": []
+    }
+  }
+}

@@ -1,0 +1,9 @@
+REPRO suspended/starting restored Chrome -> next take_chrome — 2027-01-01 01:44:16
+profile: C:\Users\rishu\AppData\Local\Temp\wg_raceS_zq7t44zq
+Chrome main pid: 21628 suspended: True
+before take_chrome: MAINS: 21628 "C:\Program Files\Google\Chrome\Application\chrome.exe" --user-data-dir=C:\Users\rishu\AppData\Local\Temp\wg_raceS_zq7t44zq --no-first-run --no-default-browser-check --restore-last-session
+The Chrome on this profile did not close on session-end; closing it with taskkill.
+Quit the Chrome running without the WinGent extension; it comes back with its tabs.
+take_chrome(profile) after 24.0s -> err=None
+after take_chrome: MAINS: 12744 "C:\Program Files\Google\Chrome\Application\chrome.exe" --user-data-dir=C:\Users\rishu\AppData\Local\Temp\wg_raceS_zq7t44zq --no-first-run --no-default-browser-check --restore-last-session --disable-extensions-except=C:\Users\rishu\.WinGent\WinGentBridge --disable-features=SkiaGraphite,DisableDisableExtensionsExceptCommandLineSwitch
+REPRO_RESULT: FIXED_OK

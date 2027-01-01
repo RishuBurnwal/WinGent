@@ -1,33 +1,36 @@
 /* =====================================================================
    The mode's bot (mode_bot.js): Computer use's, Browser's, Mobile use's or
-   Coder's, peeking out from behind the left bar: half of it behind the bar's
-   right edge, half out, its waist level with the chat box's top edge. Its own
-   layer, just under the bar (z 30) and over the frame (13) and the chat box
-   (12): it comes out from behind the bar when a mode is picked and goes back
-   behind it when another is (then that one comes out) or the chat is left;
-   it slides with the bar's edge when the bar collapses (--left-bar-w); and
-   when its chat's run starts it goes back behind the bar too, while the
-   run's bot comes in at its own place the way this one came out
-   (container/agent/chain_bot.js; Coder: cli_container/coder_card.js).
+   Coder's, standing fully in the main area just right of the left bar (never
+   tucked behind the frosted bar), its hands just above the chat box's top
+   edge. It comes out when a mode is picked and goes when another is (then
+   that one comes out) or the chat is left; it slides with the bar's edge
+   when the bar collapses (--left-bar-w); and when its chat's run starts it
+   goes while the run's bot comes in at its own place the way this one came
+   out (container/agent/chain_bot.js; Coder: cli_container/coder_card.js).
    Only transform / opacity animate.
    ===================================================================== */
 #modeBot {
     --mb-h: clamp(180px, 40vh, 320px);
     --mb-w: calc(var(--mb-h) * 884 / 1224);   /* the bot images' shape */
+    --mb-gap: clamp(12px, 1.2vw, 18px);
     position: fixed;
     z-index: 29;
-    /* Half behind the bar: its middle on the bar's right edge. */
-    left: calc(var(--left-bar-w) - var(--mb-w) / 2);
-    /* Its waist, the sweater's hem (--mb-hem rows of the images' 1224 from
-       their bottom: only the hands below), level with the chat box's top
-       edge, where it stood on the box before (mode_bot.js place). */
+    /* Fully out of the bar: its left edge is a small gap right of the bar's
+       right edge, so the whole bot is visible on the main area's white. */
+    left: calc(var(--left-bar-w) + var(--mb-gap));
+    /* Its hands sit just above the chat box's top edge (mode_bot.js place). */
     bottom: var(--mb-bottom, 0px);
     width: var(--mb-w);
     height: var(--mb-h);
     pointer-events: none;
     display: none;
+    transition: opacity 0.2s ease, transform 0.25s ease;
 }
 #modeBot.on { display: block; }
+/* The agent menu opens up into the bot's right side: lift the bot above the
+   menu instead of hiding it, so it stays visible and never cut by the menu.
+   The model/thinking drop-ups open on the right, already clear of it. */
+body:has(.agent-menu.open) #modeBot { transform: translateY(calc(-1 * max(96px, calc(var(--mb-h) * 0.42)))); }
 /* Not over Skills. */
 body.skills-open #modeBot { visibility: hidden; }
 

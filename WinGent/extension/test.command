@@ -11,5 +11,5 @@
 # DEBUG output. Ctrl-C stops the bridge; Chrome stays open. Run it again after editing
 # the extension: the staged copy is refreshed and Chrome restarted.
 HERE="$(cd "$(dirname "$0")" && pwd)"
-cd "$HERE/../../../.." || exit 1
+cd "$HERE/../.." || exit 1
 exec python3 -c 'import WinGent.browser.agent; from WinGent.agent_native.browser import bridge_test; bridge_test()'

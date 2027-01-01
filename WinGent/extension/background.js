@@ -66,10 +66,13 @@ toolsOnReopened = (from, to) => send(lineOf(from), { type: "reopened", from, to 
 // among others, off its own tabs only).
 toolsLastLine = (line) => [...lines.values()].every((l) => l === line || !l.opened || l.app);
 
+let connectTimer = null;
+
 async function connect() {
+  clearTimeout(connectTimer);
   let cfg = null;
   try {
-    cfg = await (await fetch(chrome.runtime.getURL("config.json"))).json();
+    cfg = await (await fetch(chrome.runtime.getURL("config.json"), { cache: "no-store" })).json();
   } catch (e) {
     cfg = null; // no config yet: nobody to talk to
   }
@@ -77,7 +80,7 @@ async function connect() {
   for (const entry of listed) {
     if (typeof entry.port === "number" && !lines.has(entry.port)) dial(entry.port, String(entry.token || ""), entry.app === true);
   }
-  setTimeout(connect, 500);
+  connectTimer = setTimeout(connect, 500);
 }
 
 function dial(port, token, app) {
@@ -88,6 +91,16 @@ function dial(port, token, app) {
   line.ws = ws;
   ws.onopen = () => {
     line.opened = true;
+    try {
+      const manifest = chrome.runtime.getManifest();
+      ws.send(JSON.stringify({
+        type: "hello",
+        id: chrome.runtime.id,
+        name: manifest.name,
+        version: manifest.version_name || manifest.version,
+        user_agent: navigator.userAgent || "",
+      }));
+    } catch (e) {}
     if (app) return; // the app's own line: no run
     // A new run (no other agent on the line, and a token this worker has not seen):
     // whatever the person stopped in the last one is theirs to start again (tools.js
@@ -288,6 +301,36 @@ setInterval(() => {
 }, 20000);
 
 connect();
+
+// Chrome stops an idle MV3 service worker after ~30 s, which stops the dial loop;
+// branded Chrome blocks chrome-extension:// navigation from the command line, so
+// the bridge cannot wake it by opening wake.html. A 30 s alarm is a real extension
+// event: Chrome wakes this worker for it, connect() then reads config.json again
+// and dials any new bridge port (bridge.rs waits for this wake in take_chrome).
+const CONNECT_ALARM = "wingent-connect";
+function ensureConnectAlarm() {
+  if (!chrome.alarms) return;
+  chrome.alarms.create(CONNECT_ALARM, { periodInMinutes: 0.5, delayInMinutes: 0.5 });
+}
+if (chrome.alarms) {
+  chrome.alarms.onAlarm.addListener((alarm) => {
+    if (alarm && alarm.name === CONNECT_ALARM) connect();
+  });
+  ensureConnectAlarm();
+}
+if (chrome.runtime.onInstalled) {
+  chrome.runtime.onInstalled.addListener(() => { ensureConnectAlarm(); connect(); });
+}
+if (chrome.runtime.onStartup) {
+  chrome.runtime.onStartup.addListener(() => { ensureConnectAlarm(); connect(); });
+}
+chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+  if (!msg || msg.type !== "wake") return false;
+  if (sender.id !== chrome.runtime.id) return false;
+  connect();
+  sendResponse({ ok: true });
+  return false;
+});
 
 // ============================================================ the chat (sidepanel.js)
 

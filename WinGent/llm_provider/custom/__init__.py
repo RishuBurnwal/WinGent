@@ -230,7 +230,7 @@ def rename_provider(provider_id, new_name):
 
 
 def delete_provider(provider_id):
-    """Remove a custom provider, its key and any selected/custom models."""
+    """Remove a custom provider, its key and any saved model selection."""
     pid = str(provider_id or "").strip()
     with _LOCK:
         doc = _read_doc()

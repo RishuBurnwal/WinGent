@@ -1,0 +1,14 @@
+page: {"url": "http://127.0.0.1:27321/", "title": "", "ready": "complete", "rows": ["custom_500c892b", "custom_253af139"]}
+clicked Models button: {'ok': True}
+fetch window opened: rows=105 status='105 model(s) fetched live from the API — tick the ones to use'
+scope label: {"scope": "Other API \u00b7 provider: custom_500c892b"}
+ALL {"visible": ["claude-opus-5.5", "claude-opus-5", "claude-sonnet-5", "grok-4.6", "glm-5.4", "glm-5.3", "...+99"], "total": 105, "query": "", "clearVisible": false, "count": "105 of 105 shown", "checked": ["deepseek-v4-flash:free", "deepseek-v4.1-flash:free", "mimo-v2.6-flash:free"], "tickAria": "false", "emptyText": ""}
+SEARCH 'opus' {"visible": ["claude-opus-5.5", "claude-opus-5", "claude-opus-4.8", "claude-opus-5-fast", "claude-opus-5.5-fast", "claude-opus-5.6"], "total": 105, "query": "opus", "clearVisible": true, "count": "6 of 105 shown", "checked": ["deepseek-v4-flash:free", "deepseek-v4.1-flash:free", "mimo-v2.6-flash:free"], "tickAria": "false", "emptyText": ""}
+screenshot live-models-search.png
+SEARCH 'zzzz-nothing' {"visible": [], "total": 105, "query": "zzzz-nothing", "clearVisible": true, "count": "0 of 105 shown", "checked": ["claude-opus-5.5", "deepseek-v4-flash:free", "deepseek-v4.1-flash:free", "mimo-v2.6-flash:free"], "tickAria": "false", "emptyText": "No model matches \u201czzzz-nothing\u201d"}
+AFTER CLEAR {"visible": ["claude-opus-5.5", "claude-opus-5", "claude-sonnet-5", "grok-4.6", "glm-5.4", "glm-5.3", "...+99"], "total": 105, "query": "", "clearVisible": false, "count": "105 of 105 shown", "checked": ["claude-opus-5.5", "deepseek-v4-flash:free", "deepseek-v4.1-flash:free", "mimo-v2.6-flash:free"], "tickAria": "false", "emptyText": ""}
+tick survives filter/search: True (model claude-opus-5.5)
+SEARCH 'CLAUDE' (uppercase) {"visible": ["claude-opus-5.5", "claude-opus-5", "claude-sonnet-5", "claude-fable-5.1", "claude-fable-5", "claude-opus-4.8", "...+8"], "total": 105, "query": "CLAUDE", "clearVisible": true, "count": "14 of 105 shown", "checked": ["claude-opus-5.5", "deepseek-v4-flash:free", "deepseek-v4.1-flash:free", "mimo-v2.6-flash:free"], "tickAria": "false", "emptyText": ""}
+closed: {'active': False}
+console/runtime errors: 0
+LIVE_MODELS_SEARCH_UI: ALL_OK

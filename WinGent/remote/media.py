@@ -111,12 +111,17 @@ class RemoteAudioTrack(AudioStreamTrack):
                 self.loopback_active = False
 
     async def recv(self):
-        if self._stopped:
+        if self._stopped or self.readyState != "live":
             raise MediaStreamError
-        try:
-            pts, time_base = await self.next_timestamp()
-        except Exception:
-            raise MediaStreamError
+        now = time.monotonic()
+        if not hasattr(self, "_start"):
+            self._start = now
+            self._timestamp = 0
+        else:
+            self._timestamp += AUDIO_PACKET_SAMPLES
+        wait = self._start + (self._timestamp / AUDIO_RATE) - now
+        if wait > 0:
+            await asyncio.sleep(wait)
         import numpy as np
         from av import AudioFrame
         samples = np.zeros((2, AUDIO_PACKET_SAMPLES), dtype=np.int16)
@@ -130,12 +135,13 @@ class RemoteAudioTrack(AudioStreamTrack):
                     samples = np.clip(arr * 32767.0, -32768, 32767).astype(np.int16)
             except Exception:
                 pass
-        frame = AudioFrame.from_ndarray(samples, format="s16", layout="stereo")
+        # aiortc's Opus encoder expects packed interleaved s16 stereo.
+        packed = np.ascontiguousarray(samples.T).reshape(1, -1)
+        frame = AudioFrame.from_ndarray(packed, format="s16", layout="stereo")
         frame.sample_rate = AUDIO_RATE
-        frame.pts = pts
-        frame.time_base = time_base
+        frame.pts = self._timestamp
+        frame.time_base = fractions.Fraction(1, AUDIO_RATE)
         self.frames += 1
-        await asyncio.sleep(0.02)
         return frame
 
     def stop(self):

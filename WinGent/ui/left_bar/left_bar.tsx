@@ -29,6 +29,13 @@ export function LeftBar() {
                     {/* Rail: shown instead of the body while the bar is collapsed;
                         chat/chat.js fills it with circles (New chat, then one per chat). */}
                     <div className="left-bar-rail" id="leftBarRail"></div>
+                    {/* Activity Logs: opens the full run/action history panel (wired by left_bar.js). */}
+                    <div className="logs-sidebar-wrap" id="logsSidebarWrap">
+                        <button className="logs-sidebar-btn" id="sidebarLogsBtn" type="button" title="Open activity logs">
+                            <svg className="logs-sidebar-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10" /></svg>
+                            <span>Logs</span>
+                        </button>
+                    </div>
                     {/* MCP Server quick toggle (expanded sidebar): wired by left_bar.js to
                         /api/mcp/toggle; status dot + On/Off text stay synced with Settings. */}
                     <div className="mcp-sidebar-wrap" id="mcpSidebarWrap">

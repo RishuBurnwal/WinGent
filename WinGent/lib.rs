@@ -244,6 +244,8 @@ pub mod browser {
         m.add_function(pyo3::wrap_pyfunction!(bridge::idle_bridge_stop, m)?)?;
         m.add_function(pyo3::wrap_pyfunction!(bridge::idle_bridge_requests, m)?)?;
         m.add_function(pyo3::wrap_pyfunction!(bridge::idle_bridge_answer, m)?)?;
+        m.add_function(pyo3::wrap_pyfunction!(bridge::idle_bridge_connected, m)?)?;
+        m.add_function(pyo3::wrap_pyfunction!(bridge::idle_bridge_info, m)?)?;
         m.add_function(pyo3::wrap_pyfunction!(connector::is_blank_page, m)?)?;
         m.add_function(pyo3::wrap_pyfunction!(connector::blank_html, m)?)?;
         m.add_function(pyo3::wrap_pyfunction!(connector::ensure_tab, m)?)?;

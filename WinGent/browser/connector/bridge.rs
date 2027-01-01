@@ -40,7 +40,7 @@ use std::io;
 use std::net::{TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU16, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
@@ -68,13 +68,11 @@ const RELAUNCH_WAIT: Duration = Duration::from_secs(30);
 /// (`take_chrome`): its worker reads config.json again each time it dials, every
 /// half second while nobody is on the line, so it is here in about a second.
 const ATTACH_WAIT: Duration = Duration::from_secs(2);
-/// How long the worker gets after `wake_extension` opened its wake-up page: a
-/// stopped worker starts on the page's message and dials within half a second;
-/// measured 1.4 to 4 s from cold. Chrome stops an idle extension worker after
-/// half a minute whatever the keepalive asks, so a run minutes after the last one
-/// found nobody on the line within ATTACH_WAIT and quit a Chrome that had the
-/// extension all along.
-const WAKE_WAIT: Duration = Duration::from_secs(8);
+/// How long the worker gets to wake after its 30 s chrome.alarms event (plus
+/// Chrome start/dial latency) when the service worker was asleep: branding blocks
+/// navigating to chrome-extension:// from the command line, so an alarm in the
+/// extension is the reliable wake path (background.js).
+const WAKE_WAIT: Duration = Duration::from_secs(35);
 
 /// Chrome's own user data folder, where the person's Default profile lives: a launch
 /// without --user-data-dir uses it. The person's Chrome is extension mode's browser.
@@ -189,7 +187,7 @@ pub fn launch_chrome(
     restore: bool,
     extra: &[String],
 ) -> SResult<()> {
-    let chrome = crate::browser::connector::find_chrome()?;
+    let chrome = crate::browser::connector::find_extension_browser()?;
     let mut args: Vec<String> = Vec::new();
     if let Some(dir) = user_data_dir {
         fs::create_dir_all(dir)
@@ -249,33 +247,6 @@ pub(crate) fn app_bundle(binary: &Path) -> Option<PathBuf> {
         .map(PathBuf::from)
 }
 
-/// Open the extension's wake-up page (wake.html) in the Chrome already running: a
-/// second Chrome started with a URL hands it to the running one and exits, which
-/// opens the page as a tab there. On macOS `open -g` does the same through
-/// LaunchServices without bringing Chrome to the front (the main agent may be
-/// working on the screen). Says whether the request went out, not whether the
-/// worker woke: `take_chrome` waits for its dial.
-fn wake_extension(extension_id: &str) -> bool {
-    let url = format!("chrome-extension://{extension_id}/wake.html");
-    let Ok(chrome) = crate::browser::connector::find_chrome() else { return false };
-    let mut cmd = if cfg!(target_os = "macos") {
-        let bundle = app_bundle(&chrome);
-        let mut c = Command::new("open");
-        c.arg("-g");
-        if let Some(bundle) = bundle {
-            c.arg("-a").arg(bundle);
-        }
-        c.arg(&url);
-        c
-    } else {
-        let mut c = Command::new(chrome);
-        c.arg(&url);
-        c
-    };
-    cmd.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
-    cmd.status().is_ok_and(|s| s.success())
-}
-
 /// The browser in a process group of its own: it is the person's browser and outlives
 /// the run, whatever happens to this process or its terminal.
 #[cfg(unix)]
@@ -332,22 +303,70 @@ pub fn quit_chrome_on(dir: &Path) -> bool {
 /// SIGTERM runs on macOS and Linux, so like SIGTERM it asks no "Leave site?" question.
 /// Measured on Chrome 154: gone in 0.2 s, exit type SessionEnded, both windows and
 /// every tab back with --restore-last-session, where taskkill's WM_CLOSE left Chrome
-/// running and restored nothing. Says whether it is gone. A Chrome already on its way
-/// out (the person closed it during take_chrome's wait, so its windows or its
-/// Chrome_MessageWindow are gone) gets 3 s to finish; one with no window to take the
-/// message (kept alive by a background app), or refusing it (running elevated), is
-/// left running, and `take_chrome` says so.
+/// running and restored nothing. Same escalation as utils/chrome_restore.py
+/// `_close_gracefully`: a Chrome just started (for example relaunched by the restore
+/// hook right after the last run) holds its profile lock before its message window
+/// or browser window is ready, and can ignore WM_ENDSESSION while starting, so the
+/// session-end request is retried for ~9 s, then taskkill /PID (graceful) and finally
+/// taskkill /F /T (force) are tried. Says whether it is gone. One refusing every
+/// step (running elevated) is left running, and `take_chrome` says so.
 #[cfg(windows)]
 pub fn quit_chrome_on(dir: &Path) -> bool {
-    let sent = win::chrome_on(dir).is_some_and(win::end_session);
     let dir = dir.to_path_buf();
-    for _ in 0..if sent { 80 } else { 12 } {
-        if !crate::browser::connector::profile_locked_by_live_chrome(&dir) {
+    let unlocked = |d: &PathBuf| !crate::browser::connector::profile_locked_by_live_chrome(d);
+    let wait_unlocked = |d: &PathBuf, seconds: f64| -> bool {
+        let deadline = Instant::now() + Duration::from_secs_f64(seconds);
+        loop {
+            if unlocked(d) {
+                return true;
+            }
+            if Instant::now() >= deadline {
+                return unlocked(d);
+            }
+            std::thread::sleep(Duration::from_millis(200));
+        }
+    };
+    let mut pid: Option<u32> = None;
+    let deadline = Instant::now() + Duration::from_secs(9);
+    while Instant::now() < deadline {
+        if unlocked(&dir) {
             return true;
         }
-        std::thread::sleep(Duration::from_millis(250));
+        if pid.is_none() {
+            pid = win::chrome_on(&dir);
+        }
+        if let Some(p) = pid {
+            if win::end_session(p) && wait_unlocked(&dir, 2.0) {
+                return true;
+            }
+        }
+        std::thread::sleep(Duration::from_millis(300));
     }
-    false
+    let Some(p) = pid.or_else(|| win::chrome_on(&dir)) else {
+        return unlocked(&dir);
+    };
+    if unlocked(&dir) {
+        return true;
+    }
+    println!("The Chrome on this profile did not close on session-end; closing it with taskkill.");
+    // Fallback 1: graceful taskkill (WM_CLOSE to the process tree).
+    let _ = Command::new("taskkill")
+        .args(["/PID", &p.to_string()])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status();
+    if wait_unlocked(&dir, 3.0) {
+        return true;
+    }
+    // Fallback 2: force close the tree so the next run is not blocked.
+    let _ = Command::new("taskkill")
+        .args(["/F", "/T", "/PID", &p.to_string()])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status();
+    wait_unlocked(&dir, 4.0)
 }
 
 #[cfg(windows)]
@@ -412,11 +431,11 @@ mod win {
 /// Extension mode's bridge with the browser on the line, for the agent service: the
 /// extension staged into its usual place (stage_bridge::default_dest), the server
 /// open, and Chrome taken (`Bridge::take_chrome`).
-pub fn open_on_chrome(src: &Path, user_data_dir: Option<PathBuf>) -> SResult<Arc<Mutex<Bridge>>> {
+pub fn open_on_chrome(src: &Path, user_data_dir: Option<PathBuf>, fallback_profile: Option<PathBuf>) -> SResult<Arc<Mutex<Bridge>>> {
     let dest = stage_bridge::default_dest();
     let mut bridge = Bridge::open(src, &dest)
         .map_err(|e| ScanErr::s(format!("could not open the bridge to WinGentBridge: {e}")))?;
-    bridge.take_chrome(user_data_dir)?;
+    bridge.take_chrome(user_data_dir, fallback_profile)?;
     Ok(Arc::new(Mutex::new(bridge)))
 }
 
@@ -440,6 +459,18 @@ pub fn accept_extension(stream: TcpStream, token: &str, origin: &str) -> Option<
         }
     };
     accept_hdr(stream, guard).ok()
+}
+
+/// How Chrome was put on the line, for `chrome_gone`/`relaunch`.
+#[derive(Clone)]
+enum Launch {
+    /// Started by this bridge with the WinGentBridge extension switches on a
+    /// profile folder (named profile or the dedicated WinGent profile).
+    Switched { dir: Option<PathBuf>, restore: bool, extra: Vec<String> },
+    /// The person's own Chrome, driven through a persistent WinGentBridge
+    /// install; WinGent never quit or flagged it. If it goes away mid-run,
+    /// `relaunch` uses the dedicated profile, never the person's Chrome.
+    Attached,
 }
 
 pub struct Bridge {
@@ -476,7 +507,10 @@ pub struct Bridge {
     /// the person's own), --restore-last-session, and the extra switches. What
     /// `relaunch` starts again when Chrome goes away mid-run; None when Chrome was not
     /// started from here.
-    launched: Option<(Option<PathBuf>, bool, Vec<String>)>,
+    launched: Option<Launch>,
+    /// Dedicated WinGent profile used when the person's Chrome cannot attach
+    /// (WinGentBridge not installed, disabled, or blocked by Chrome policy).
+    fallback_profile: Option<PathBuf>,
 }
 
 impl Drop for Bridge {
@@ -507,6 +541,9 @@ impl Bridge {
         let token = token()?;
         let entry = config_entry(port, &token, !run);
         config_write(&staged, port, |entries| entries.push(entry))?;
+        if !run {
+            IDLE_PORT.store(port, Ordering::Relaxed);
+        }
         Ok(Bridge {
             listener,
             port,
@@ -523,6 +560,7 @@ impl Bridge {
             _run_lock,
             idle: !run,
             launched: None,
+            fallback_profile: None,
         })
     }
 
@@ -555,6 +593,12 @@ impl Bridge {
             if let Some(ws) = accept_extension(stream, &key, &self.origin) {
                 self.conn = Some(ws);
                 self.dialogs.clear();
+                if self.idle {
+                    if let Ok(mut slot) = IDLE_EXT_INFO.lock() {
+                        *slot = None;
+                    }
+                    IDLE_EXT_CONNECTED.store(true, Ordering::Relaxed);
+                }
                 return true;
             }
         }
@@ -563,19 +607,18 @@ impl Bridge {
 
     /// Note how Chrome was started, for `relaunch`.
     pub fn note_launch(&mut self, user_data_dir: Option<PathBuf>, restore: bool, extra: Vec<String>) {
-        self.launched = Some((user_data_dir, restore, extra));
+        self.launched = Some(Launch::Switched { dir: user_data_dir, restore, extra });
     }
 
-    /// Chrome went away mid-run (crashed, killed or quit): it was started from here,
-    /// the extension is not on the line, and no live Chrome holds its user data folder
-    /// any more. A Chrome still up whose extension is only dialling back in is not gone.
+    /// Chrome went away mid-run (crashed, killed or quit): it was started from here
+    /// or attached to, the extension is not on the line, and no live Chrome holds its
+    /// user data folder any more. A Chrome still up whose extension is only dialling
+    /// back in is not gone.
     pub fn chrome_gone(&mut self) -> bool {
-        let Some(dir) = self
-            .launched
-            .as_ref()
-            .map(|(dir, _, _)| dir.clone().unwrap_or_else(default_user_data_dir))
-        else {
-            return false;
+        let dir = match self.launched.as_ref() {
+            Some(Launch::Switched { dir: Some(dir), .. }) => dir.clone(),
+            Some(_) => default_user_data_dir(),
+            None => return false,
         };
         if self.connected() {
             return false;
@@ -585,57 +628,94 @@ impl Bridge {
 
     /// Start Chrome again the way it was started, and wait for the extension to dial
     /// back in. False when Chrome was not started from here, or it never dialled in.
+    /// An attached person's Chrome is never relaunched with extension switches: a
+    /// mid-run loss falls back to the dedicated WinGent profile instead.
     pub fn relaunch(&mut self) -> SResult<bool> {
-        let Some((dir, restore, extra)) = self.launched.clone() else {
+        let Some(launch) = self.launched.clone() else {
             return Ok(false);
         };
         self.conn = None;
         self.dialogs.clear();
         self.reopened.clear();
-        launch_chrome(&self.staged, dir.as_deref(), restore, &extra)?;
-        self.wait_connected(RELAUNCH_WAIT)
+        match launch {
+            Launch::Switched { dir, restore, extra } => {
+                launch_chrome(&self.staged, dir.as_deref(), restore, &extra)?;
+                self.wait_connected(RELAUNCH_WAIT)
+            }
+            Launch::Attached => {
+                let Some(dir) = self.fallback_profile.clone() else {
+                    return Ok(false);
+                };
+                launch_chrome(&self.staged, Some(&dir), true, &[])?;
+                self.note_launch(Some(dir), true, Vec::new());
+                self.wait_connected(RELAUNCH_WAIT)
+            }
+        }
     }
 
-    /// Extension mode's browser, on the line: the person's own Chrome (`user_data_dir`
-    /// None), or the folder named (a test, a profile of the agent's own). A Chrome
-    /// already running with WinGentBridge needs no start: its worker reads config.json
-    /// again each time it dials, so it is here within ATTACH_WAIT of this bridge
-    /// opening. One running without it (started from the Dock, say) is quit,
-    /// gracefully, and started again with the flags and its session; none running is
-    /// started. The launch is noted either way, so `relaunch` brings Chrome back the
-    /// same way (its session with it) if it goes away mid-run. Two runs at once on one
-    /// browser are not a thing: the second would take it from the first.
-    pub fn take_chrome(&mut self, user_data_dir: Option<PathBuf>) -> SResult<()> {
-        let dir = user_data_dir.clone().unwrap_or_else(default_user_data_dir);
+    /// Attach this bridge to the person's Chrome when possible (persistent
+    /// WinGentBridge install; no extension switches, no quit/relaunch). When it
+    /// cannot attach (not installed, disabled, blocked by policy), use the
+    /// dedicated WinGent profile side by side with the person's Chrome.
+    pub fn take_chrome(&mut self, user_data_dir: Option<PathBuf>, fallback_profile: Option<PathBuf>) -> SResult<()> {
+        self.fallback_profile = fallback_profile.clone();
+        if let Some(dir) = user_data_dir {
+            return self.take_profile(dir);
+        }
+        // Only attach to the person's normal Chrome when it is ALREADY open with
+        // WinGentBridge loaded. Never start, flag or quit their Chrome.
+        let dir = default_user_data_dir();
+        if crate::browser::connector::profile_locked_by_live_chrome(&dir) {
+            if self.wait_connected(ATTACH_WAIT)? {
+                self.launched = Some(Launch::Attached);
+                return Ok(());
+            }
+            // The MV3 worker may be asleep: its chrome.alarms event wakes it within
+            // 30 s and connect() then dials this bridge's new port.
+            if self.wait_connected(WAKE_WAIT)? {
+                self.launched = Some(Launch::Attached);
+                return Ok(());
+            }
+            println!(
+                "WinGentBridge did not attach to your Chrome (not installed, disabled, or blocked by policy); \
+                 using WinGent's own browser profile for this run (your Chrome stays untouched)."
+            );
+        }
+        let dir = fallback_profile.ok_or_else(|| {
+            ScanErr::s("no dedicated WinGent browser profile is available for this run")
+        })?;
+        println!("Using WinGent's dedicated browser profile: {}", dir.display());
+        self.take_profile(dir)
+    }
+
+    /// Named/dedicated profile folder: attach when a Chrome on it already has
+    /// WinGentBridge, else restart that profile's Chrome with the extension flags.
+    fn take_profile(&mut self, dir: PathBuf) -> SResult<()> {
         let mut quit = false;
         if crate::browser::connector::profile_locked_by_live_chrome(&dir) {
             if self.wait_connected(ATTACH_WAIT)? {
-                self.note_launch(user_data_dir, true, Vec::new());
+                self.note_launch(Some(dir), true, Vec::new());
                 return Ok(());
             }
-            // Nobody dialled: the worker is stopped, or this Chrome has no
-            // extension. Wake it before concluding the latter: its wake-up page,
-            // opened as a tab of this Chrome, starts the worker and closes itself.
-            if wake_extension(&self.extension_id) && self.wait_connected(WAKE_WAIT)? {
-                self.note_launch(user_data_dir, true, Vec::new());
+            if self.wait_connected(WAKE_WAIT)? {
+                self.note_launch(Some(dir), true, Vec::new());
                 return Ok(());
             }
             quit = quit_chrome_on(&dir);
             if !quit {
                 return Err(ScanErr::s(format!(
-                    "Chrome is running on {} without the WinGent extension and could not be quit \
-                     from here: quit Chrome and start the run again",
+                    "The browser on {} could not be quit from here: close it and start the run again",
                     dir.display()
                 )));
             }
-            println!("Quit the Chrome running without the WinGent extension; it comes back with its tabs.");
+            println!("Closed WinGent's browser on its dedicated profile; it comes back with its tabs.");
         }
-        launch_chrome(&self.staged, user_data_dir.as_deref(), quit, &[])?;
-        self.note_launch(user_data_dir, true, Vec::new());
+        launch_chrome(&self.staged, Some(&dir), quit, &[])?;
+        self.note_launch(Some(dir), quit, Vec::new());
         if !self.wait_connected(RELAUNCH_WAIT)? {
             return Err(ScanErr::s(
-                "Chrome started, but the WinGent extension did not dial in \
-                 (check that this Chrome still accepts the extension launch flags)",
+                "WinGent's browser started, but the WinGent extension did not dial in \
+                 (check that this browser still accepts the extension launch flags)",
             ));
         }
         Ok(())
@@ -664,8 +744,20 @@ impl Bridge {
         }
     }
 
-    fn lost(&mut self, kind: &str) -> ScanErr {
+    /// Forget the connection; for the app's own line report it disconnected at once
+    /// so Settings -> Browser cannot show a stale Connected after a close/read error.
+    fn drop_conn(&mut self) {
         self.conn = None;
+        if self.idle {
+            IDLE_EXT_CONNECTED.store(false, Ordering::Relaxed);
+            if let Ok(mut slot) = IDLE_EXT_INFO.lock() {
+                *slot = None;
+            }
+        }
+    }
+
+    fn lost(&mut self, kind: &str) -> ScanErr {
+        self.drop_conn();
         ScanErr::s(format!("{kind}: the connection to WinGentBridge was lost"))
     }
 
@@ -774,7 +866,7 @@ impl Bridge {
                     }
                 }
                 Ok(Message::Close(_)) => {
-                    self.conn = None;
+                    self.drop_conn();
                     return Ok(());
                 }
                 Ok(_) => {}
@@ -784,7 +876,7 @@ impl Bridge {
                         io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut | io::ErrorKind::Interrupted
                     ) => {}
                 Err(_) => {
-                    self.conn = None;
+                    self.drop_conn();
                     return Ok(());
                 }
             }
@@ -826,6 +918,11 @@ impl Bridge {
                 }
             }
             Some("keepalive") | None => {}
+            Some("hello") if self.idle => {
+                if let Ok(mut slot) = IDLE_EXT_INFO.lock() {
+                    *slot = Some(m);
+                }
+            }
             // The side panel's Scan button (WinGentBridge/sidepanel.js): the extension's
             // own scan of a page, written under debug/iteration_N/ the way the hand test
             // writes it (bridge_test.rs save_next) and answered with where it went.
@@ -928,7 +1025,7 @@ impl Bridge {
             }
         }
         if lost {
-            self.conn = None;
+            self.drop_conn();
         } else if let Some(ws) = self.conn.as_mut() {
             ws.get_ref().set_nonblocking(false).ok();
         }
@@ -981,10 +1078,14 @@ impl Bridge {
             Ok(result) => json!({ "id": id, "result": result }),
             Err(error) => json!({ "id": id, "error": error }),
         };
-        match self.conn.as_mut() {
+        let sent = match self.conn.as_mut() {
             Some(ws) => ws.send(Message::Text(msg.to_string())).is_ok(),
             None => false,
+        };
+        if !sent {
+            self.drop_conn();
         }
+        sent
     }
 }
 
@@ -1050,6 +1151,31 @@ const IDLE_SLICE: Duration = Duration::from_millis(200);
 
 /// The app's line's thread, with the flag that ends it (`idle_bridge_stop`).
 static IDLE: Mutex<Option<(Arc<AtomicBool>, JoinHandle<()>)>> = Mutex::new(None);
+/// Whether the extension is on the app's own line right now.
+static IDLE_EXT_CONNECTED: AtomicBool = AtomicBool::new(false);
+/// The app line's actual listening port (0 when no line is open).
+static IDLE_PORT: AtomicU16 = AtomicU16::new(0);
+/// The last hello sent by the connected extension on the app's line.
+static IDLE_EXT_INFO: Mutex<Option<Value>> = Mutex::new(None);
+
+/// Whether a browser with WinGentBridge is connected to the app's line.
+#[pyfunction]
+pub fn idle_bridge_connected() -> bool {
+    IDLE_EXT_CONNECTED.load(Ordering::Relaxed)
+}
+
+/// Live details of the app's line: actual listening port and the hello the
+/// connected extension sent (runtime id/version/user agent), never guesses.
+#[pyfunction]
+pub fn idle_bridge_info(py: Python<'_>) -> PyResult<Py<PyAny>> {
+    let extension = IDLE_EXT_INFO.lock().ok().and_then(|slot| slot.clone());
+    let info = json!({
+        "connected": IDLE_EXT_CONNECTED.load(Ordering::Relaxed),
+        "port": IDLE_PORT.load(Ordering::Relaxed),
+        "extension": extension,
+    });
+    Ok(pythonize::pythonize(py, &info)?.unbind())
+}
 
 /// The side panel's requests the app's line took, for the app to answer
 /// (`idle_bridge_requests`), and the app's answers (`idle_bridge_answer`),
@@ -1115,6 +1241,11 @@ fn take_app_line() -> AppLine {
 /// one waits, and takes it over when that one closes. Never touches Python: the app
 /// may be on its way out.
 fn idle_serve(src: PathBuf, dest: PathBuf, stop: Arc<AtomicBool>) {
+    IDLE_EXT_CONNECTED.store(false, Ordering::Relaxed);
+    IDLE_PORT.store(0, Ordering::Relaxed);
+    if let Ok(mut slot) = IDLE_EXT_INFO.lock() {
+        *slot = None;
+    }
     // Before the bridge, so it goes after it: the line is off config.json before
     // another process can take it.
     let mut owner: Option<AppLine> = None;
@@ -1168,6 +1299,11 @@ fn idle_serve(src: PathBuf, dest: PathBuf, stop: Arc<AtomicBool>) {
         }
         send_answers(b);
     }
+    IDLE_EXT_CONNECTED.store(false, Ordering::Relaxed);
+    IDLE_PORT.store(0, Ordering::Relaxed);
+    if let Ok(mut slot) = IDLE_EXT_INFO.lock() {
+        *slot = None;
+    }
 }
 
 /// Keep the app's own line to the extension open (`idle_serve`), from the desktop
@@ -1177,7 +1313,7 @@ fn idle_serve(src: PathBuf, dest: PathBuf, stop: Arc<AtomicBool>) {
 pub fn idle_bridge_start(py: Python<'_>, src: Option<String>) -> PyResult<()> {
     let src = match src {
         Some(s) => PathBuf::from(s),
-        None => crate::browser::connector_dir(py)?.join("WinGentBridge"),
+        None => stage_bridge::default_src(py)?,
     };
     let dest = stage_bridge::default_dest();
     let mut slot = IDLE
@@ -1208,6 +1344,11 @@ pub fn idle_bridge_stop(py: Python<'_>) -> PyResult<()> {
         py.detach(move || {
             let _ = thread.join();
         });
+    }
+    IDLE_EXT_CONNECTED.store(false, Ordering::Relaxed);
+    IDLE_PORT.store(0, Ordering::Relaxed);
+    if let Ok(mut slot) = IDLE_EXT_INFO.lock() {
+        *slot = None;
     }
     Ok(())
 }
@@ -1267,7 +1408,7 @@ impl PyBridge {
     fn new(py: Python<'_>, dest: Option<String>, src: Option<String>) -> PyResult<Self> {
         let src = match src {
             Some(s) => PathBuf::from(s),
-            None => crate::browser::connector_dir(py)?.join("WinGentBridge"),
+            None => stage_bridge::default_src(py)?,
         };
         let dest = dest.map(PathBuf::from).unwrap_or_else(stage_bridge::default_dest);
         let bridge = Bridge::open(&src, &dest).map_err(|e| {
@@ -1324,7 +1465,14 @@ impl PyBridge {
     fn take_chrome(&self, py: Python<'_>, profile: Option<String>) -> PyResult<()> {
         let inner = self.inner.clone();
         let dir = profile.map(PathBuf::from);
-        py.detach(move || lock(&inner)?.take_chrome(dir)).map_err(PyErr::from)
+        // The dedicated WinGent profile is the fallback when the person's Chrome
+        // cannot attach through a persistent WinGentBridge install.
+        let fallback = if dir.is_none() {
+            crate::browser::browser_profile_dir(py, Some("wingent-edge")).ok()
+        } else {
+            None
+        };
+        py.detach(move || lock(&inner)?.take_chrome(dir, fallback)).map_err(PyErr::from)
     }
 
     /// Whether the extension is on the line.

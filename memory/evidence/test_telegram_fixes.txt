@@ -1,0 +1,32 @@
+TELEGRAM FIX TEST — 2027-01-02 00:53:22
+
+--- BUG-030 mac/linux logging ---
+  WinGent/mac/remote_connection/telegram/service.py
+   start_bot quiets: ['httpcore', 'httpx']
+   main quiets: []
+   __main__ quiets: ['httpcore', 'httpx']
+PASS httpx/httpcore quieted in start_bot and standalone entry: WinGent/mac/remote_connection/telegram/service.py
+  WinGent/linux/remote_connection/telegram/service.py
+   start_bot quiets: ['httpcore', 'httpx']
+   main quiets: []
+   __main__ quiets: ['httpcore', 'httpx']
+PASS httpx/httpcore quieted in start_bot and standalone entry: WinGent/linux/remote_connection/telegram/service.py
+
+--- BUG-030 windows (already live-verified) ---
+  WinGent/windows/remote_connection/telegram/service.py
+   start_bot quiets: ['httpcore', 'httpx']
+   main quiets: []
+   __main__ quiets: ['httpcore', 'httpx']
+PASS httpx/httpcore quieted in start_bot and standalone entry: WinGent/windows/remote_connection/telegram/service.py
+
+--- queued bare 'new chat' ---
+PASS parser: 'new chat' -> (True, '') :: (True, '')
+PASS parser: 'new chat me open notepad' -> (True, 'open notepad')
+PASS parser: plain task unchanged
+state after: {'phase': 'ready', 'history': None}
+sent: [(999999, '🆕 New chat started. Send me the work to do.', True)] drained: [999999]
+PASS queued bare 'new chat' runs nothing: phase back to ready, history cleared :: {'phase': 'ready', 'history': None, 'queue': []}
+PASS queued bare 'new chat' sends the ready-phase message and drains next queued task :: ([(999999, '🆕 New chat started. Send me the work to do.', True)], [999999])
+
+SUMMARY 8/8 passed
+TELEGRAM_FIX_TEST: ALL_OK

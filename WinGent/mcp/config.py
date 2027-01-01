@@ -17,7 +17,6 @@ import threading
 from WinGent import APP_PORT, data_root
 
 DEFAULT_PORT = APP_PORT + 1   # 27322, right beside the app
-RESERVED_PORTS = {APP_PORT, APP_PORT + 1}
 
 _LOCK = threading.RLock()
 _DEFAULTS = {

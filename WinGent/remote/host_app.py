@@ -1,13 +1,12 @@
 """Flask app for the WinGent Remote Web Viewer + host APIs (Direct + Tailscale)."""
 
-import os
 import time
 import traceback
 from pathlib import Path
 
 from flask import Flask, abort, jsonify, make_response, redirect, request, send_file, send_from_directory
 
-from . import config, display, input_inj, system_ops, tailnet, transfer
+from . import display, input_inj, system_ops, tailnet, transfer
 
 WEB_DIR = Path(__file__).resolve().parent / "web"
 COOKIE_NAME = "wg_sess"

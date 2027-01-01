@@ -1,0 +1,28 @@
+CHROME RESTORE FIX TEST — 2027-01-01 00:52:18
+
+--- A. profile dir parser ---
+  '"C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe" --restore-last-session --user-data-dir=' -> 'C:\\Users\\rishu\\WinGent_data\\browser_profiles\\wingent\\chrome'
+  'chrome.exe "--user-data-dir=C:\\Users\\A B\\profile dir" --restore-last-session' -> 'C:\\Users\\A B\\profile dir'
+  'chrome.exe --user-data-dir="C:\\Users\\A B\\profile dir" --restore-last-session' -> 'C:\\Users\\A B\\profile dir'
+  '"chrome.exe" --restore-last-session --disable-extensions-except=C:\\x\\WinGentBridge' -> None
+PASS parses named --user-data-dir (quoted/unquoted) and None for default
+
+--- B. ignored WM_ENDSESSION fallback ---
+closed=True elapsed=8.79s alive=False
+PASS dummy process with no Chrome windows is closed by retry/fallback
+
+--- C. immediate restore on a named throwaway profile ---
+launched pid: 14956 info found: {'pid': 14956, 'exe': 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe', 'cmdline': '"C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe" --user-data-dir=C:\\Users\\rishu\\AppData\\Local\\Temp\\wg_fix_test_cjqn8hss --no-first-run --no-default-browser-check --restore-last-session --disable-extensions-except=C:\\Users\\rishu\\.WinGent\\WinGentBridge --disable-features=SkiaGraphite,DisableDisableExtensionsExceptCommandLineSwitch about:blank', 'user_data_dir': 'C:\\Users\\rishu\\AppData\\Local\\Temp\\wg_fix_test_cjqn8hss'}
+PASS detects taken Chrome with named user-data-dir :: {'pid': 14956, 'exe': 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe', 'cmdline': '"C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe" --user-data-dir=C:\\Users\\rishu\\AppData\\Local\\Temp\\wg_fix_test_cjqn8hss --no-first-run --no-default-browser-check --restore-last-session --disable-extensions-except=C:\\Users\\rishu\\.WinGent\\WinGentBridge --disable-features=SkiaGraphite,DisableDisableExtensionsExceptCommandLineSwitch about:blank', 'user_data_dir': 'C:\\Users\\rishu\\AppData\\Local\\Temp\\wg_fix_test_cjqn8hss'}
+restore: [chrome] browser run ended: closed WinGent-taken Chrome (pid 14956) to restore the person's extensions
+restore: [chrome] started Chrome normally with --restore-last-session (profile C:\Users\rishu\AppData\Local\Temp\wg_fix_test_cjqn8hss): all extensions are back
+restore_chrome_extensions (1.34s): {'restored': True, 'closed_pid': 14956, 'user_data_dir': 'C:\\Users\\rishu\\AppData\\Local\\Temp\\wg_fix_test_cjqn8hss'}
+PASS restore reports success on immediate/startup race :: {'restored': True, 'closed_pid': 14956, 'user_data_dir': 'C:\\Users\\rishu\\AppData\\Local\\Temp\\wg_fix_test_cjqn8hss'}
+PASS restore preserves the named --user-data-dir :: C:\Users\rishu\AppData\Local\Temp\wg_fix_test_cjqn8hss
+PASS old taken Chrome is gone
+PASS find_taken_chrome no longer finds a taken Chrome
+  main: "C:\Program Files\Google\Chrome\Application\chrome.exe" --user-data-dir=C:\Users\rishu\AppData\Local\Temp\wg_fix_test_cjqn8hss --no-first-run --no-default-browser-check --restore-last-session
+PASS relaunched Chrome is normal, keeps --user-data-dir and adds --restore-last-session
+
+SUMMARY 8/8 passed
+CHROME_RESTORE_FIX_TEST: ALL_OK

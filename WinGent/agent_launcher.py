@@ -781,6 +781,15 @@ def run_agent(mode=None, provider=None, model=None, task=None, os=None,
             _pin_android_serial(pinned)
             emulator.deactivate()
             print("📱 Emulator closed")
+        # A headful browser run started WinGent's dedicated browser under the
+        # extension-hiding switch: close it (or restore a legacy profile)
+        # (utils/chrome_restore.py). The person's Chrome is never touched.
+        if kind == "browser" and not agent_kwargs.get("headless"):
+            try:
+                from WinGent.utils.chrome_restore import restore_chrome_extensions
+                restore_chrome_extensions()
+            except Exception as e:  # noqa: BLE001
+                print(f"(could not restore Chrome extensions: {e})")
 
 
 def run_parallel_sim_agents(tasks, provider, model, save_conversation=False,
@@ -1663,105 +1672,116 @@ def run_parallel_web_agents(tasks, provider, model, save_conversation=False,
     # Chrome is never installed here: this only says so when it is missing.
     ensure_chrome()
     bridge = None
-    if headless:
-        # Headless is the one case on a debugging port: one browser of the agent's own
-        # for everyone, launched (or attached) before any child starts, so every child's
-        # constructor takes the clean attach path.
-        print(f"Running {n} browser tasks in parallel — one headless browser, port {port}")
-        launch_chrome(port, True, str(browser_profile_dir(browser_profile)))
-    else:
-        # Headful is extension mode, a parallel run too (the owner, 2026-10-03): the
-        # person's own Chrome (or the profile named), taken once here, with the cover
-        # page in front (the video, "Multiple agents running") for the whole run. Each
-        # child then dials its own line to the extension (bridge.rs config.json lists
-        # them all) and works in a background tab of its own; none switches the front.
-        print(f"Running {n} browser tasks in parallel — your Chrome, through the WinGent extension")
-        print(f"Note: {n} agents share one browser window, each working in a "
-              f"background tab of its own. Click a tab to watch that agent.")
-        bridge = Bridge()
-        bridge.take_chrome(str(browser_profile_dir(browser_profile)) if browser_profile else None)
-        try:
-            bridge.request({"type": "cover", "count": n})
-        except Exception as e:  # noqa: BLE001 - a run never fails over its cover page
-            print(f"(no cover page: {e})")
-
-    run_root = Path.cwd() / "parallel"
-    shutil.rmtree(run_root, ignore_errors=True)
-
-    env = os.environ.copy()
-    env["PYTHONUNBUFFERED"] = "1"
-    env["PYTHONPATH"] = str(_REPO_ROOT) + os.pathsep + env.get("PYTHONPATH", "")
-    # The agent's lines carry emoji: UTF-8 both ways, never Windows' cp1252,
-    # which can't print them in the child or read them here.
-    env["PYTHONIOENCODING"] = "utf-8"
-
     procs = []  # (index, task_text, Popen, result_file)
-    for i, task_text in enumerate(tasks, start=1):
-        task_dir = run_root / f"task_{i}"
-        task_dir.mkdir(parents=True, exist_ok=True)
-        result_file = task_dir / "result.json"
-        cmd = [sys.executable, "-m", "WinGent.browser.agent",
-               "--task", str(task_text),
-               "--provider", provider,
-               "--model", model,
-               "--session-id", f"task_{i}",
-               "--result", str(result_file)]
-        if speed:
-            cmd += ["--speed", str(speed)]
-        if headless:
-            cmd += ["--headless", "--browser-port", str(port)]
-        if browser_profile:
-            cmd += ["--browser-profile", str(browser_profile)]
-        if fullscreen:
-            cmd += ["--fullscreen"]
-        if save_conversation:
-            cmd += ["--save-conversation"]
-        # Deliberately NO start_new_session: children stay in this terminal's
-        # process group, so one Ctrl+C interrupts every agent at once.
-        proc = subprocess.Popen(cmd, cwd=str(task_dir), env=env, encoding="utf-8", errors="replace",
-                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-        procs.append((i, str(task_text), proc, result_file))
-        head = " ".join(str(task_text).split())[:70]
-        print(f"[task {i}] started: {head}")
-
-    def pump(index, stream):
-        for line in stream:
-            print(f"[task {index}] {line}", end="", flush=True)
-
     pumps = []
-    for i, _task_text, proc, _rf in procs:
-        t = threading.Thread(target=pump, args=(i, proc.stdout), daemon=True)
-        t.start()
-        pumps.append(t)
 
     try:
-        for _i, _task_text, proc, _rf in procs:
-            proc.wait()
-    except KeyboardInterrupt:
-        # The terminal already delivered SIGINT to the whole group; give each
-        # child a grace period to write its result file, then escalate.
-        print("\nStopping all tasks...")
-        for _i, _task_text, proc, _rf in procs:
+        if headless:
+            # Headless is the one case on a debugging port: one browser of the agent's own
+            # for everyone, launched (or attached) before any child starts, so every child's
+            # constructor takes the clean attach path.
+            print(f"Running {n} browser tasks in parallel — one headless browser, port {port}")
+            launch_chrome(port, True, str(browser_profile_dir(browser_profile)))
+        else:
+            # Headful is extension mode, a parallel run too (the owner, 2026-10-03): the
+            # person's own Chrome (or the profile named), taken once here, with the cover
+            # page in front (the video, "Multiple agents running") for the whole run. Each
+            # child then dials its own line to the extension (bridge.rs config.json lists
+            # them all) and works in a background tab of its own; none switches the front.
+            print(f"Running {n} browser tasks in parallel — your Chrome, through the WinGent extension")
+            print(f"Note: {n} agents share one browser window, each working in a "
+                  f"background tab of its own. Click a tab to watch that agent.")
+            bridge = Bridge()
+            bridge.take_chrome(str(browser_profile_dir(browser_profile)) if browser_profile else None)
             try:
-                proc.wait(timeout=10)
-            except subprocess.TimeoutExpired:
-                proc.terminate()
-                try:
-                    proc.wait(timeout=3)
-                except subprocess.TimeoutExpired:
-                    proc.kill()
-                    proc.wait()
-    finally:
-        # The run is over: the cover page goes, and this bridge with it.
-        if bridge is not None:
-            try:
-                bridge.request({"type": "cover", "count": 0})
-            except Exception:  # noqa: BLE001
-                pass
-            bridge = None
+                bridge.request({"type": "cover", "count": n})
+            except Exception as e:  # noqa: BLE001 - a run never fails over its cover page
+                print(f"(no cover page: {e})")
 
-    for t in pumps:
-        t.join(timeout=2)
+        run_root = Path.cwd() / "parallel"
+        shutil.rmtree(run_root, ignore_errors=True)
+
+        env = os.environ.copy()
+        env["PYTHONUNBUFFERED"] = "1"
+        env["PYTHONPATH"] = str(_REPO_ROOT) + os.pathsep + env.get("PYTHONPATH", "")
+        # The agent's lines carry emoji: UTF-8 both ways, never Windows' cp1252,
+        # which can't print them in the child or read them here.
+        env["PYTHONIOENCODING"] = "utf-8"
+
+        for i, task_text in enumerate(tasks, start=1):
+            task_dir = run_root / f"task_{i}"
+            task_dir.mkdir(parents=True, exist_ok=True)
+            result_file = task_dir / "result.json"
+            cmd = [sys.executable, "-m", "WinGent.browser.agent",
+                   "--task", str(task_text),
+                   "--provider", provider,
+                   "--model", model,
+                   "--session-id", f"task_{i}",
+                   "--result", str(result_file)]
+            if speed:
+                cmd += ["--speed", str(speed)]
+            if headless:
+                cmd += ["--headless", "--browser-port", str(port)]
+            if browser_profile:
+                cmd += ["--browser-profile", str(browser_profile)]
+            if fullscreen:
+                cmd += ["--fullscreen"]
+            if save_conversation:
+                cmd += ["--save-conversation"]
+            # Deliberately NO start_new_session: children stay in this terminal's
+            # process group, so one Ctrl+C interrupts every agent at once.
+            proc = subprocess.Popen(cmd, cwd=str(task_dir), env=env, encoding="utf-8", errors="replace",
+                                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+            procs.append((i, str(task_text), proc, result_file))
+            head = " ".join(str(task_text).split())[:70]
+            print(f"[task {i}] started: {head}")
+
+        def pump(index, stream):
+            for line in stream:
+                print(f"[task {index}] {line}", end="", flush=True)
+
+        for i, _task_text, proc, _rf in procs:
+            t = threading.Thread(target=pump, args=(i, proc.stdout), daemon=True)
+            t.start()
+            pumps.append(t)
+
+        try:
+            for _i, _task_text, proc, _rf in procs:
+                proc.wait()
+        except KeyboardInterrupt:
+            # The terminal already delivered SIGINT to the whole group; give each
+            # child a grace period to write its result file, then escalate.
+            print("\nStopping all tasks...")
+            for _i, _task_text, proc, _rf in procs:
+                try:
+                    proc.wait(timeout=10)
+                except subprocess.TimeoutExpired:
+                    proc.terminate()
+                    try:
+                        proc.wait(timeout=3)
+                    except subprocess.TimeoutExpired:
+                        proc.kill()
+                        proc.wait()
+        finally:
+            # The run is over: the cover page goes, and this bridge with it.
+            if bridge is not None:
+                try:
+                    bridge.request({"type": "cover", "count": 0})
+                except Exception:  # noqa: BLE001
+                    pass
+                bridge = None
+
+        for t in pumps:
+            t.join(timeout=2)
+    finally:
+        # Any failure after take_chrome (setup, rmtree, spawn, child wait) must still
+        # close WinGent's switched browser (utils/chrome_restore.py).
+        if not headless:
+            try:
+                from WinGent.utils.chrome_restore import restore_chrome_extensions
+                restore_chrome_extensions()
+            except Exception as e:  # noqa: BLE001
+                print(f"(could not restore Chrome extensions: {e})")
 
     results = []
     ok = 0

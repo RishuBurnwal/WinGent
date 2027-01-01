@@ -1,0 +1,7 @@
+find_taken_chrome -> (23780, 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe')
+PASS detects a Chrome started with the WinGent extension switch :: (23780, 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe')
+PASS returns the chrome.exe path :: C:\Program Files\Google\Chrome\Application\chrome.exe
+PASS closes it gracefully (WM_ENDSESSION)
+PASS no WinGent-taken Chrome left after close
+PASS restore is a no-op when no WinGent-taken Chrome runs
+CHROME_RESTORE_TEST: ALL_OK

@@ -1,0 +1,15 @@
+TERMINAL BROWSER RUN_AGENT CHROME RESTORE — 2027-01-01 00:03:44
+before: taken=0 ext=6 windows=5
+PASS before: no WinGent-taken Chrome
+PASS before: Chrome running normally (no extension-hiding switch)
+run result: {"resp": {"status": "success", "message": "Terminal browser run done."}}
+seen taken during run: MAIN 18976 :: "C:\Program Files\Google\Chrome\Application\chrome.exe" --restore-last-session --disable-extensions-except=C:\Users\rishu\.WinGent\WinGentBridge -
+PASS browser run took Chrome with the WinGent extension switch
+after: taken=0 ext=4 mains=['MAIN 22612 :: "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe" --restore-last-session']
+PASS after run: WinGent-taken Chrome is gone
+PASS after run: Chrome relaunched normally with --restore-last-session
+PASS after run: extension processes are active again :: 4
+PASS after run: Chrome windows restored :: 5
+
+SUMMARY 7/7 passed
+LIVE_TERMINAL_BROWSER_HOOK: ALL_OK

@@ -1,0 +1,35 @@
+LIVE RESTORE -> IMMEDIATE NEXT RUN PROOF — 2027-01-01 01:44:54
+temp data root: C:\Users\rishu\AppData\Local\Temp\wg_restore_next_ewrdgktg
+dedicated wingent profile: C:\Users\rishu\AppData\Local\Temp\wg_restore_next_ewrdgktg\browser_profiles\wingent\chrome
+mock OpenAI server listening on 127.0.0.1:8787
+before: user normal Chrome pids: [24736] taken: 0
+PASS before: the person's normal Chrome is running :: [24736]
+PASS before: no Chrome taken by WinGent
+
+--- A. next run while restored Chrome is still starting (suspended) ---
+PASS A: normal restored-style Chrome is running on the throwaway profile :: [10952]
+PASS A: holding the starting state (main process suspended) :: 10952
+A take_chrome after 23.9s err=None
+PASS A: take_chrome quit the unresponsive restored Chrome and connected
+PASS A: old suspended Chrome is gone :: 10952
+PASS A: a taken Chrome on the same profile is running with the WinGent switch :: ['"C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe" --user-data-dir=C:\\Users\\rishu\\AppData\\Local\\Temp\\wg_restore_nextA_ytnzewco --no-first-run --no-default-browser-check --rest']
+
+--- B. real run A fails -> restore -> run B immediately ---
+A raised: RuntimeError('injected failure after take_chrome')
+PASS A: injected failure propagated :: RuntimeError('injected failure after take_chrome')
+after A restore: taken=0 dedicated_normals=1
+MAIN 22812 :: "C:\Program Files\Google\Chrome\Application\chrome.exe" --user-data-dir=C:\Users\rishu\AppData\Local\Temp\wg_restore_next_ewrdgktg\browser_profiles\wingent\chrome --no-first-run --no-default-browser-check --restore-last-sessio
+PASS A: finally restored the dedicated profile normally (no switch, --restore-last-session) :: ['MAIN 22812 :: "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe" --user-data-dir=C:\\Users\\rishu\\AppData\\Local\\Temp\\wg_restore_next_ewrdgktg\\browser_profiles\\wingent\\chrome --no-first-run --no-def']
+B run_parallel_web_agents returned in 32.3s err=None res={"status": "success", "message": "2/2 tasks succeeded", "results": [{"task": "Open example.com and report its title.", "status": "success", "message": "Next run after restore done."}, {"task": "Say what a browser tab is.", "status": "success", "message": "Next run after restore done."}]}
+PASS B: next parallel run right after restore did not error
+PASS B: parallel run reported success :: success
+PASS B: both tasks succeeded :: [('success', 'Next run after restore done.'), ('success', 'Next run after restore done.')]
+PASS B: mock LLM was called by the parallel children :: calls before=0 after=2
+after B: taken=0 dedicated_normals=1
+MAIN 4800 :: "C:\Program Files\Google\Chrome\Application\chrome.exe" --user-data-dir=C:\Users\rishu\AppData\Local\Temp\wg_restore_next_ewrdgktg\browser_profiles\wingent\chrome --no-first-run --no-default-browser-check --restore-last-session
+PASS B: run end restored Chrome again: no taken Chrome left
+PASS B: dedicated Chrome relaunched normally with --restore-last-session
+PASS B: person's normal Chrome pid still alive :: 24736
+
+SUMMARY 16/16 passed
+LIVE_RESTORE_THEN_NEXT_RUN_FIX: ALL_OK

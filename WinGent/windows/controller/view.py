@@ -495,6 +495,15 @@ class ControllerView:
     
     def _call_starts(self, place: int):
         """Tell the app's tool line that call number `place` (from 0) of this step starts now: it shows the one that runs."""
+        try:
+            actions = getattr(self, "_activity_actions", None) or []
+            if 0 <= place < len(actions) and isinstance(actions[place], dict):
+                from WinGent.utils import activity_log
+                item = actions[place]
+                activity_log.log_event("action_start", action=str(item.get("type") or ""),
+                                       message="Starting action", index=place, action_data=item)
+        except Exception:
+            pass
         if self.tool_callback:
             try:
                 self.tool_callback("running", {"index": place})
@@ -873,6 +882,55 @@ class ControllerView:
             self._cli_await_active = False
 
     def route_action(self, action_data):
+        """Route actions and record each one in the activity log (start + result)."""
+        items = [item for item in (action_data or []) if isinstance(item, dict)]
+        self._activity_actions = items
+        self.turn_results = []
+        activity_log = None
+        try:
+            from WinGent.utils import activity_log
+            activity_log.log_event("action_batch", action="plan",
+                                   message="%d action(s)" % len(items), actions=items)
+        except Exception:
+            activity_log = None
+        try:
+            result = self._route_action_impl(items)
+        except Exception as error:
+            if activity_log is not None:
+                try:
+                    activity_log.log_event("action_batch_result", action="batch", status="error", message=str(error))
+                except Exception:
+                    pass
+            raise
+        finally:
+            self._activity_actions = None
+        recorded = list(getattr(self, "turn_results", None) or [])
+        if activity_log is not None:
+            try:
+                for index, item in enumerate(items):
+                    action_name = str(item.get("type") or "")
+                    row = recorded[index] if index < len(recorded) and isinstance(recorded[index], dict) else {}
+                    if not row and index == len(recorded) and isinstance(result, dict) and index == len(items) - 1:
+                        row = result
+                    if row:
+                        status = str(row.get("status") or "")
+                        message = str(row.get("message") or row.get("error") or status or "done")
+                    else:
+                        status = "not_run"
+                        message = "Not run (stopped or failed before this action)"
+                    activity_log.log_event("action_result", action=action_name, message=message,
+                                           status=status, index=index, result=row)
+                activity_log.log_event(
+                    "action_batch_result", action="batch",
+                    status=str(result.get("status") or "") if isinstance(result, dict) else "",
+                    message=str(result.get("message") or "") if isinstance(result, dict) else "",
+                    results=recorded,
+                )
+            except Exception:
+                pass
+        return result
+
+    def _route_action_impl(self, action_data):
         """
         Route actions to appropriate service based on action type
         

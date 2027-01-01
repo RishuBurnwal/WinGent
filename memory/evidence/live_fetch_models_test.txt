@@ -1,0 +1,14 @@
+PASS custom provider fetch returns live models :: source=api count=6 error=
+Token Harbor fetch: api 105 
+PASS Token Harbor fetch returns models (or a clear error, not a crash) :: source=api error=
+PASS fixed provider without key explains the error :: openai: Add the API key first
+PASS save model selection persists :: saved=['gpt-4o', 'gpt-5']
+PASS chat provider list shows saved selected models :: shown=['gpt-4o', 'gpt-5']
+PASS every shown custom model has effort menu
+PASS unticked models are hidden from the picker :: shown=['gpt-4o']
+PASS add custom model works :: {'id': 'verify-temp-model', 'display_name': 'verify-temp-model'}
+PASS edited model ID appears in model list
+PASS deleted custom model disappears
+PASS models overview lists providers :: 7 providers
+
+SUMMARY 11/11 passed

@@ -1,0 +1,6 @@
+BROWSER_PANE {"status": "Connected — the extension is talking to WinGent.", "dot": "browser-status-dot connected", "extPath": "C:\\Users\\rishu\\Desktop\\AutoCua-main\\WinGent\\extension", "extId": "djjobbfcinmmdnfaaiaephnaaeibccab (verified)", "extState": "Connected and verified", "local": "Local address: 127.0.0.1:19858"}
+SCREENSHOT memory/evidence/bug039-browser-settings.png
+EXPLORER_BEFORE []
+CLICK_OPEN_FOLDER {'ok': True, 'text': 'Open extension folder'}
+EXPLORER_OPENED [{'Title': 'extension', 'Url': 'file:///C:/Users/rishu/Desktop/AutoCua-main/WinGent/extension', 'Hwnd': 920352}]
+LIVE_BROWSER_SETTINGS ALL_OK

@@ -126,6 +126,21 @@ def get_status(refresh=False):
     return dict(status)
 
 
+def up(timeout=20):
+    """Turn Tailscale back on (`tailscale up`) and return the refreshed state."""
+    status = get_status(refresh=True)
+    if not status.get("installed"):
+        return {"ok": False, "error": status.get("error") or "Tailscale CLI not found", "status": status}
+    rc, out, err = _run(["up"], timeout=timeout)
+    after = get_status(refresh=True)
+    ok = bool(after.get("logged_in")) and rc == 0
+    detail = (out or err or "").strip()
+    error = "" if ok else (detail[-400:] or "Tailscale did not come online.")
+    if not ok and after.get("error"):
+        error = error + " " + after["error"]
+    return {"ok": ok, "output": detail[-400:], "error": error, "status": after}
+
+
 def evaluate_serve_config(serve_port=config.TAILSCALE_SERVE_PORT):
     rc, out, err = _run(["serve", "status", "--json"], timeout=10)
     result = {"ok": True, "funnel_blocked": False, "note": "", "raw": {}}

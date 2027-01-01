@@ -22,6 +22,8 @@ import requests
 
 from . import (
     PROTOCOLS,
+    DEFAULT_THINKING_EFFORT,
+    EFFORT_LEVELS,
     api_key_for,
     auto_fallback_enabled,
     get_provider,
@@ -250,6 +252,32 @@ def _parse_anthropic(data):
     return {"choices": [{"message": message}], "usage": usage}
 
 
+# Runtime per-run reasoning effort picked from the chat Thinking menu:
+# {(provider_id, model): level}. None/absent falls back to the provider config.
+_RUNTIME_EFFORT = {}
+
+
+def set_runtime_effort(provider_id, model, level):
+    """Remember the Thinking-menu level for this run of a custom provider."""
+    pid = str(provider_id or "").strip()
+    if not pid:
+        return
+    target = get_provider(pid)
+    if not target:
+        return
+    if level is None or str(level).strip() == "":
+        _RUNTIME_EFFORT.pop((pid, str(model or "")), None)
+        return
+    lvl = str(level).strip().lower()
+    if lvl not in EFFORT_LEVELS:
+        return
+    key = (pid, str(model or ""))
+    if lvl == (target.get("thinking_effort") or DEFAULT_THINKING_EFFORT):
+        _RUNTIME_EFFORT.pop(key, None)
+    else:
+        _RUNTIME_EFFORT[key] = lvl
+
+
 # ---------------------------------------------------------------------------
 # The custom provider
 # ---------------------------------------------------------------------------
@@ -267,7 +295,14 @@ class CustomProvider:
         self.config = dict(config or {})
         self.session = requests.Session()
 
-    def _effort(self):
+    def _effort(self, model=None):
+        pid = (self.config or {}).get("id")
+        key = (str(pid or ""), str(model or (self.model_info or {}).get("api_name") or ""))
+        override = _RUNTIME_EFFORT.get(key)
+        if override is None:
+            override = _RUNTIME_EFFORT.get((str(pid or ""), ""))
+        if override is not None:
+            return override
         effort = (self.model_info or {}).get("thinking_effort") or self.config.get("thinking_effort") or "low"
         return str(effort).strip().lower()
 
@@ -301,7 +336,7 @@ class CustomProvider:
         if self.tools:
             body["tools"] = self.tools
             body["tool_choice"] = "auto"
-        effort = self._effort()
+        effort = self._effort(model)
         if effort and effort != "off":
             body["reasoning_effort"] = effort
         r = self._post(url, body, headers)
@@ -322,7 +357,7 @@ class CustomProvider:
         if self.tools:
             body["tools"] = tools_from_canonical(tools_to_canonical(self.tools), "anthropic")
             body["tool_choice"] = {"type": "auto"}
-        effort = self._effort()
+        effort = self._effort(model)
         if effort and effort != "off":
             body["thinking"] = {"type": "adaptive"}
             body["output_config"] = {"effort": effort}
@@ -340,7 +375,7 @@ class CustomProvider:
     def _send_responses(self, messages, model):
         from ..responses import send as send_responses
         url = _endpoint(self.config.get("base_url"), "/v1/responses")
-        effort = self._effort()
+        effort = self._effort(model)
         reasoning = {"reasoning": {"effort": effort}} if effort and effort != "off" else {}
         info = dict(self.model_info or {})
         info.setdefault("max_tokens", self.config.get("max_output") or 32768)
@@ -364,17 +399,9 @@ class CustomProvider:
 def custom_model_info(cfg, short_name):
     """The resolved model entry for a custom provider (what resolve_model_info
     returns). vision is False: no image input option on custom APIs."""
-    display_name = short_name
-    try:
-        from .. import catalog as provider_catalog
-        custom = provider_catalog.get_custom_model((cfg or {}).get("id"), short_name)
-        if custom and custom.get("display_name"):
-            display_name = custom["display_name"]
-    except Exception:
-        pass
     return {
         "api_name": short_name,
-        "display_name": display_name,
+        "display_name": short_name,
         "vision": False,
         "json_mode": True,
         "max_tokens": cfg.get("max_output") or 32768,
@@ -560,15 +587,9 @@ def install():
         if cfg:
             return custom_model_info(cfg, short_name)
         info = orig_resolve(provider, short_name)
-        try:
-            from .. import catalog as provider_catalog
-            custom = provider_catalog.get_custom_model(pid, short_name)
-            if custom and isinstance(info, dict):
-                info = dict(info)
-                info["api_name"] = str(short_name)
-                info["display_name"] = custom.get("display_name") or str(short_name)
-        except Exception:
-            pass
+        if isinstance(info, dict):
+            info = dict(info)
+            info["api_name"] = str(short_name)
         return info
 
     def build_provider(provider, model_short_name, model_info, tools=None,

@@ -151,6 +151,21 @@ screen_record.py
 /WinGent_data/vault/*
 !/WinGent_data/vault/README.md
 
+# WinGentBridge extension lives in the single WinGent/extension/ folder.
+# stage_bridge writes these runtime files there in place; they are not source.
+/WinGent/extension/manifest.json
+/WinGent/extension/background.*.js
+/WinGent/extension/config.json
+/WinGent/extension/config.lock
+/WinGent/extension/config.json.tmp
+/WinGent/extension/.fingerprint
+# App line lock lives beside the extension folder / repo root
+/WinGent/WinGentBridge.app.lock
+/WinGentBridge.app.lock
+
+# Local agent tool settings
+/.ohmyagent/
+
 # LEGACY chat location (pre-WinGent_data) — kept ignored until every checkout has
 # migrated, so a contributor who pulls this change before launching the app can't
 # commit real chat transcripts still sitting in the package folder.

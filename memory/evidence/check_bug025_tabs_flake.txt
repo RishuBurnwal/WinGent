@@ -1,0 +1,24 @@
+BUG-025 TABS TIMEOUT CHECK — 2027-01-01 00:16:28
+
+--- CYCLE 1 --- 00:16:28
+before: mains=1 ext=2 windows=5 taken=0
+take_chrome 12.35s; taken=MAIN 29280 :: "C:\Program Files\Google\Chrome\Application\chrome.exe" --restore-last-session --disable-extensions-except=C:\Users\rishu\.WinGent\WinGe
+tabs attempt 1: OK in 0.00s (0 agent tabs)
+tabs attempt 2: OK in 0.00s (0 agent tabs)
+restore: [chrome] browser run ended: could not close WinGent-taken Chrome (pid 29280) to restore the person's extensions
+after: ext=1 taken=1 mains=1 windows=5
+
+--- CYCLE 2 --- 00:18:10
+before: mains=1 ext=1 windows=5 taken=1
+take_chrome 0.46s; taken=MAIN 29280 :: "C:\Program Files\Google\Chrome\Application\chrome.exe" --restore-last-session --disable-extensions-except=C:\Users\rishu\.WinGent\WinGe
+tabs attempt 1: OK in 0.00s (0 agent tabs)
+tabs attempt 2: OK in 0.00s (0 agent tabs)
+restore: [chrome] browser run ended: could not close WinGent-taken Chrome (pid 29280) to restore the person's extensions
+after: ext=1 taken=1 mains=1 windows=5
+restore: [chrome] browser run ended: could not close WinGent-taken Chrome (pid 29280) to restore the person's extensions
+cleanup restore: {'restored': False, 'reason': 'Chrome pid 29280 did not close'}
+cleanup after: ext=1 taken=1 mains=1 windows=5
+
+SUMMARY cycles=2 tabs_failures=2 other=0
+BUG025_TABS_CHECK: FLAKE_OR_FAIL
+RESULTS [{"cycle": 1, "take_s": 12.35, "tabs_1": {"ok": true, "secs": 0.0, "count": 0}, "tabs_2": {"ok": true, "secs": 0.0, "count": 0}, "restore": {"restored": false, "reason": "Chrome pid 29280 did not close"}, "after_ext": 1, "after_taken": 1, "after_mains": 1, "after_windows": 5}, {"cycle": 2, "take_s": 0.46, "tabs_1": {"ok": true, "secs": 0.0, "count": 0}, "tabs_2": {"ok": true, "secs": 0.0, "count": 0}, "restore": {"restored": false, "reason": "Chrome pid 29280 did not close"}, "after_ext": 1, "after_taken": 1, "after_mains": 1, "after_windows": 5}]
